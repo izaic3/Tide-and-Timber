@@ -1,0 +1,4613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Tide & Timber — Medieval Sailing</title>
+<style>
+  :root{
+    --ink:#201913;
+    --parchment:#ead7a4;
+    --dark:#17130f;
+    --gold:#f2c14e;
+    --red:#b13b35;
+    --green:#4e7a47;
+    --blue:#2f6380;
+  }
+  *{box-sizing:border-box}
+  html,body{
+    margin:0; min-height:100dvh; background:#0c1218; color:#fff;
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    overflow:hidden; touch-action:none;
+  }
+  body{
+    display:grid; place-items:center;
+    background:
+      radial-gradient(circle at 50% 25%, #20394b 0, #101b24 45%, #090d11 100%);
+  }
+  #gameShell{
+    position:relative;
+    width:min(100vw, 1280px);
+    height:min(100dvh, 768px);
+    max-height:100dvh;
+    aspect-ratio:5/3;
+    border:4px solid #6a4b2d;
+    box-shadow:0 0 0 4px #21160f, 0 20px 70px #000;
+    background:#122738;
+    overflow:hidden;
+  }
+  #game{
+    position:absolute; inset:0; width:100%; height:100%;
+    image-rendering:pixelated; image-rendering:crisp-edges;
+  }
+  #hud{
+    position:absolute; left:10px; top:10px; right:10px;
+    display:flex; justify-content:space-between; align-items:flex-start;
+    pointer-events:none; text-shadow:2px 2px #000;
+    font-size:clamp(12px, 1.8vw, 18px);
+    z-index:2;
+  }
+  .panel{
+    background:rgba(20,15,11,.78);
+    border:2px solid #9b7748;
+    box-shadow:inset 0 0 0 2px rgba(0,0,0,.35);
+    padding:7px 9px;
+  }
+  #stats{min-width:235px}
+  #objective{max-width:42%; text-align:right}
+  #message{
+    position:absolute; left:50%; bottom:118px; transform:translateX(-50%);
+    background:rgba(19,14,10,.9); border:2px solid #d0a25a;
+    padding:7px 12px; opacity:0; transition:opacity .15s;
+    font-weight:700; text-align:center; pointer-events:none;
+    max-width:min(82%, 360px); text-shadow:2px 2px #000; z-index:4;
+  }
+  #message.show{opacity:1}
+  #prompt{
+    position:absolute; left:50%; bottom:82px; transform:translateX(-50%);
+    background:rgba(7,11,15,.86); border:2px solid #6f94a8;
+    padding:6px 10px; display:none; pointer-events:none;
+    text-align:center; font-weight:700; line-height:1.2;
+    max-width:min(84%, 360px); z-index:4;
+  }
+  #topButtons{
+    position:absolute; right:10px; top:90px; display:flex; gap:6px;
+    z-index:5;
+  }
+  button{
+    font:inherit; color:#fff; background:#3d2a1b; border:2px solid #9b7748;
+    padding:7px 10px; cursor:pointer; box-shadow:inset 0 -3px rgba(0,0,0,.25);
+  }
+  button:hover,button:focus{background:#5a3b23; outline:2px solid #f2c14e}
+  button:active{transform:translateY(1px)}
+  .overlay{
+    position:absolute; inset:0; background:rgba(6,9,12,.72);
+    display:none; place-items:center; z-index:10; padding:18px;
+  }
+  .overlay.open{display:grid}
+  .window{
+    width:min(760px, 95%); max-height:92%; overflow:auto;
+    color:var(--ink); background:var(--parchment);
+    border:5px solid #6a4b2d; box-shadow:0 0 0 4px #21160f, 10px 12px #0008;
+    padding:18px;
+  }
+  .window h1,.window h2,.window h3{margin:.1em 0 .5em; color:#51351f}
+  .window p{line-height:1.45}
+  .window button{color:#fff}
+#market .gold, .window .gold{
+    color:#8a5b10;
+    font-weight:700;
+    text-shadow:none;
+  }
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  .card{border:2px solid #795532; background:#f4e5b9; padding:10px}
+  .marketRow{display:flex; justify-content:space-between; gap:12px; padding:5px 0; border-bottom:1px dashed #8f6a3e}
+  .marketActions{display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:12px}
+  .marketSummary{
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:8px;
+    margin:10px 0 12px;
+  }
+  .marketStat{
+    border:2px solid #8b6740;
+    background:#f1e0b0;
+    padding:8px 10px;
+    text-align:center;
+    color:#51351f;
+  }
+  .marketStat span{
+    display:block;
+    font-size:12px;
+    opacity:.78;
+  }
+  .marketStat b{
+    display:block;
+    margin-top:2px;
+    color:#51351f;
+    font-size:17px;
+  }
+  #marketTitle{text-align:center}
+  #cargoPanel{display:none}
+  #zoomControls{
+    position:absolute;
+    right:10px;
+    top:145px;
+    display:grid;
+    grid-template-columns:42px;
+    gap:5px;
+    z-index:6;
+  }
+  #zoomControls button{
+    width:42px;
+    height:42px;
+    padding:0;
+    font-size:23px;
+    font-weight:700;
+  }
+  #zoomReadout{
+    width:42px;
+    padding:3px 1px;
+    text-align:center;
+    background:rgba(7,11,15,.82);
+    border:1px solid #6f94a8;
+    font-size:10px;
+    pointer-events:none;
+  }
+  .settingGroup{
+    border:2px solid #795532;
+    background:#f4e5b9;
+    padding:11px;
+    margin:10px 0;
+  }
+  .settingGroup h3{margin:0 0 8px}
+  .choiceRow{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:7px;
+  }
+  .sizeChoice.active{
+    background:#76502c;
+    outline:3px solid #d6a744;
+  }
+
+  #systemPanel{
+    position:absolute;
+    left:50%;
+    top:10px;
+    transform:translateX(-50%);
+    min-width:210px;
+    text-align:center;
+    pointer-events:none;
+    z-index:3;
+    font-size:12px;
+  }
+  #cargoPanel{cursor:pointer; pointer-events:auto}
+  #cargoPanel:hover{outline:2px solid #f2c14e}
+  .sectionTitle{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    border-bottom:2px solid #8b6740;
+    padding-bottom:4px;
+    margin:12px 0 6px;
+  }
+  .tradeRow,.fleetRow,.crewRow,.missionRow{
+    display:grid;
+    grid-template-columns:minmax(0,1.3fr) minmax(60px,.55fr) minmax(0,1fr);
+    align-items:center;
+    gap:7px;
+    padding:6px 0;
+    border-bottom:1px dashed #98754b;
+  }
+  .tradeRow .rowActions,.fleetRow .rowActions,.crewRow .rowActions,.missionRow .rowActions{
+    display:flex;
+    justify-content:flex-end;
+    flex-wrap:wrap;
+    gap:5px;
+  }
+  .smallBtn{padding:5px 7px;font-size:12px}
+  .tag{
+    display:inline-block;
+    border:1px solid #795532;
+    background:#e1c98d;
+    padding:2px 5px;
+    margin:2px;
+    font-size:11px;
+    color:#4f351f;
+  }
+  #fishingOverlay .window{
+    max-width:560px;
+    text-align:center;
+  }
+  #fishTrack{
+    position:relative;
+    height:58px;
+    margin:18px 0;
+    border:4px solid #5d4328;
+    background:linear-gradient(90deg,#244c64,#4c99a6,#244c64);
+    overflow:hidden;
+  }
+  #fishTarget{
+    position:absolute;
+    top:0;
+    bottom:0;
+    background:rgba(122,210,115,.72);
+    border-left:3px solid #d9f5b9;
+    border-right:3px solid #d9f5b9;
+  }
+  #fishMarker{
+    position:absolute;
+    top:5px;
+    width:8px;
+    height:40px;
+    background:#ffe17a;
+    border:2px solid #563b1f;
+    transform:translateX(-50%);
+  }
+  #reelBtn{width:100%;min-height:56px;font-size:19px;font-weight:700}
+  #deliveryOverlay .window,
+  #rewardOverlay .window{
+    width:min(540px,94%);
+    text-align:center;
+  }
+  .deliveryManifest{
+    border:3px solid #8b6740;
+    background:#f4e5b9;
+    padding:12px;
+    margin:12px 0;
+  }
+  .deliveryManifest .goodsName{
+    display:block;
+    color:#51351f;
+    font-size:24px;
+    font-weight:700;
+  }
+  .deliveryManifest .goodsQty{
+    display:block;
+    margin-top:4px;
+    font-size:18px;
+  }
+  .deliveryActions{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:9px;
+  }
+  .deliveryActions button{
+    min-height:52px;
+    font-weight:700;
+  }
+  .rewardWindow{
+    position:relative;
+    overflow:hidden;
+  }
+  #rewardOverlay.open .rewardWindow{
+    animation:rewardWindowPop .36s ease-out;
+  }
+  .rewardGrid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin:16px 0;
+  }
+  .rewardCard{
+    position:relative;
+    border:4px solid #8b6740;
+    background:#f4e5b9;
+    padding:16px 8px;
+    color:#51351f;
+  }
+  .rewardCard.goldReward{
+    box-shadow:inset 0 0 25px rgba(224,174,55,.35);
+  }
+  .rewardCard.skillReward{
+    box-shadow:inset 0 0 25px rgba(78,122,71,.3);
+  }
+  .rewardAmount{
+    display:block;
+    font-size:34px;
+    font-weight:800;
+    line-height:1;
+  }
+  .rewardLabel{
+    display:block;
+    margin-top:6px;
+    font-size:14px;
+    font-weight:700;
+  }
+  #rewardParticles{
+    position:absolute;
+    inset:0;
+    overflow:hidden;
+    pointer-events:none;
+  }
+  .rewardParticle{
+    position:absolute;
+    left:50%;
+    top:54%;
+    font-size:20px;
+    opacity:0;
+    animation:rewardParticleFly 1.15s ease-out forwards;
+  }
+  #rewardContinueBtn{
+    width:100%;
+    min-height:54px;
+    font-size:18px;
+    font-weight:700;
+  }
+  @keyframes rewardWindowPop{
+    0%{transform:scale(.72);opacity:0}
+    70%{transform:scale(1.05);opacity:1}
+    100%{transform:scale(1);opacity:1}
+  }
+  @keyframes rewardParticleFly{
+    0%{transform:translate(-50%,-20%) scale(.5);opacity:0}
+    18%{opacity:1}
+    100%{transform:translate(var(--dx),var(--dy)) rotate(var(--rot));opacity:0}
+  }
+  .journalTabs{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin-bottom:10px;
+  }
+  .journalPage{display:none}
+  .journalPage.active{display:block}
+  .listCard{
+    border:2px solid #795532;
+    background:#f4e5b9;
+    padding:9px;
+    margin:7px 0;
+  }
+  .progressBar{
+    height:11px;
+    border:1px solid #38291d;
+    background:#4b3526;
+    display:inline-block;
+    width:110px;
+    vertical-align:middle;
+  }
+  .progressBar i{display:block;height:100%;background:#d5a641}
+.progressBar{
+    margin-left:6px;
+  }
+  #inventoryGrid{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;
+  }
+  .inventoryItem{
+    border:2px solid #795532;
+    background:#f4e5b9;
+    padding:8px;
+  }
+  .contextAction{grid-column:span 2}
+  @keyframes gameShake{
+    0%,100%{transform:translate(0,0)}
+    25%{transform:translate(-4px,2px)}
+    50%{transform:translate(4px,-2px)}
+    75%{transform:translate(-2px,-1px)}
+  }
+  #gameShell.shake{animation:gameShake .18s linear}
+  .weatherFog{
+    position:absolute;inset:0;pointer-events:none;z-index:1;
+    background:rgba(205,220,220,.18);
+  }
+  .key{
+    display:inline-block; min-width:24px; padding:1px 5px; text-align:center;
+    background:#2b2118; color:#fff; border:2px solid #7e6346; box-shadow:inset 0 -2px #0006;
+  }
+  #touchControls{
+    position:absolute; left:0; right:0;
+    bottom:calc(env(safe-area-inset-bottom, 0px) + 76px);
+    display:none; justify-content:space-between; align-items:flex-end;
+    padding:0 12px; pointer-events:none; gap:12px;
+  }
+  #touchLeft,#touchRight{pointer-events:auto}
+  #touchLeft{
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+  }
+  #stickLabel{
+    font-size:11px; font-weight:700; letter-spacing:.04em;
+    background:rgba(12,16,21,.8); border:1px solid #6f94a8; padding:3px 7px;
+    text-shadow:1px 1px #000;
+  }
+  #joystickBase{
+    width:118px; height:118px; border-radius:50%;
+    border:3px solid #9b7748; position:relative;
+    background:rgba(20,15,11,.72);
+    box-shadow:inset 0 0 0 3px rgba(0,0,0,.32), 0 6px 16px rgba(0,0,0,.28);
+    pointer-events:auto;
+  }
+  #joystickBase::before, #joystickBase::after{
+    content:""; position:absolute; left:50%; top:50%;
+    background:rgba(255,255,255,.12); transform:translate(-50%,-50%);
+  }
+  #joystickBase::before{width:74px; height:2px}
+  #joystickBase::after{width:2px; height:74px}
+  #joystickKnob{
+    position:absolute; left:50%; top:50%;
+    width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%;
+    border:3px solid #c6a16d;
+    background:linear-gradient(#715136,#4b331f);
+    box-shadow:inset 0 -4px rgba(0,0,0,.25), 0 3px 7px rgba(0,0,0,.22);
+    transform:translate(0px,0px);
+  }
+  #touchRight{
+    display:grid; grid-template-columns:repeat(2, minmax(70px, 78px)); gap:8px;
+  }
+  .touchBtn{
+    opacity:.9; min-width:0; height:52px; padding:0 8px; user-select:none;
+    border-width:3px; font-weight:700; letter-spacing:.03em;
+    background:rgba(61,42,27,.94);
+  }
+  #legend{
+    position:absolute; left:10px; bottom:10px; font-size:12px;
+    background:rgba(7,11,15,.75); border:1px solid #7292a3; padding:5px 7px;
+    pointer-events:none;
+  }
+  .bar{height:8px; width:120px; background:#3a2821; border:1px solid #000; display:inline-block; vertical-align:middle}
+  .bar > i{display:block; height:100%; background:#c34b42}
+  .good{color:#93d672}.gold{color:#ffd56a}.bad{color:#ff7f75}.muted{opacity:.72}
+  #mapCanvas{
+    position:relative;
+    display:block;
+    width:100%;
+    height:auto;
+    max-width:100%;
+    border:3px solid #5c422a;
+    background:#0b2434;
+    image-rendering:pixelated;
+    image-rendering:crisp-edges;
+  }
+  #mapLegend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px 14px;
+    align-items:center;
+    margin:8px 0 0;
+    font-weight:700;
+  }
+  .mapKey{
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+  }
+  .mapDot{
+    display:inline-block;
+    width:12px;
+    height:12px;
+    border:1px solid #342617;
+  }
+  #closeMap{
+    margin-top:10px;
+  }
+  #tapHint{
+    display:none;
+  }
+  #gameShell.text-small #hud,
+  #gameShell.text-small #cargoPanel{font-size:11px}
+  #gameShell.text-small #message{font-size:12px}
+  #gameShell.text-small #prompt{font-size:11px}
+  #gameShell.text-large #hud,
+  #gameShell.text-large #cargoPanel{font-size:15px}
+  #gameShell.text-large #message{font-size:16px}
+  #gameShell.text-large #prompt{font-size:15px}
+
+  #gameShell.controls-small #joystickBase{width:76px;height:76px}
+  #gameShell.controls-small #joystickBase::before{width:43px}
+  #gameShell.controls-small #joystickBase::after{height:43px}
+  #gameShell.controls-small #joystickKnob{width:32px;height:32px;margin:-16px 0 0 -16px}
+  #gameShell.controls-small #touchRight{grid-template-columns:repeat(2,60px)}
+  #gameShell.controls-small .touchBtn{height:36px;font-size:11px}
+
+  #gameShell.controls-large #joystickBase{width:100px;height:100px}
+  #gameShell.controls-large #joystickBase::before{width:58px}
+  #gameShell.controls-large #joystickBase::after{height:58px}
+  #gameShell.controls-large #joystickKnob{width:44px;height:44px;margin:-22px 0 0 -22px}
+  #gameShell.controls-large #touchRight{grid-template-columns:repeat(2,76px)}
+  #gameShell.controls-large .touchBtn{height:48px;font-size:14px}
+  @media (pointer:coarse), (max-width:760px){
+    body{
+      display:block;
+    }
+    #gameShell{
+      width:100vw;
+      height:100dvh;
+      max-height:100dvh;
+      aspect-ratio:auto;
+      border-width:3px;
+      box-shadow:none;
+    }
+    #hud{
+      left:6px;
+      right:6px;
+      top:6px;
+      display:grid;
+      grid-template-columns:1fr;
+      gap:4px;
+      font-size:13px;
+      line-height:1.18;
+      align-content:start;
+    }
+    #stats,
+    #objective{
+      width:100%;
+      min-width:0;
+      max-width:none;
+      padding:5px 7px;
+      text-align:left;
+    }
+    #objective{
+      text-align:center;
+    }
+    #cargoPanel,
+    #systemPanel{
+      border-width:2px;
+      box-shadow:inset 0 0 0 2px rgba(0,0,0,.35);
+    }
+    #stats .bar{
+      width:72px;
+      height:7px;
+    }
+    #touchControls{
+      display:flex;
+      bottom:calc(env(safe-area-inset-bottom, 0px) + 50px);
+      padding:0 8px;
+      gap:8px;
+      z-index:6;
+    }
+    #touchLeft{
+      gap:3px;
+    }
+    #stickLabel{
+      font-size:9px;
+      padding:2px 5px;
+    }
+    #joystickBase{
+      width:88px;
+      height:88px;
+    }
+    #joystickBase::before{
+      width:50px;
+    }
+    #joystickBase::after{
+      height:50px;
+    }
+    #joystickKnob{
+      width:38px;
+      height:38px;
+      margin:-19px 0 0 -19px;
+    }
+    #touchRight{
+      grid-template-columns:repeat(2, 68px);
+      gap:5px;
+    }
+    .touchBtn{
+      height:42px;
+      padding:0 3px;
+      font-size:13px;
+    }
+    #legend{
+      display:none;
+    }
+    #message{
+      top:105px;
+      bottom:auto;
+      max-width:88%;
+      font-size:14px;
+      padding:6px 9px;
+    }
+    #prompt{
+      top:153px;
+      bottom:auto;
+      max-width:88%;
+      font-size:13px;
+      padding:5px 8px;
+    }
+    #topButtons{
+      top:auto;
+      right:auto;
+      left:50%;
+      bottom:calc(env(safe-area-inset-bottom, 0px) + 5px);
+      transform:translateX(-50%);
+      gap:5px;
+      z-index:7;
+    }
+    #topButtons button{
+      min-width:42px;
+      padding:4px 7px;
+      font-size:12px;
+    }
+    #tapHint{
+      display:block;
+      position:absolute;
+      left:50%;
+      bottom:calc(env(safe-area-inset-bottom, 0px) + 150px);
+      transform:translateX(-50%);
+      font-size:10px;
+      background:rgba(7,11,15,.72);
+      border:1px solid #6f94a8;
+      padding:3px 6px;
+      pointer-events:none;
+      z-index:2;
+      opacity:.75;
+      white-space:nowrap;
+    }
+    .window{
+      width:96%;
+      max-height:94dvh;
+      padding:12px;
+    }
+    #mapOverlay{
+      padding:0;
+    }
+    #mapOverlay .window{
+      width:100%;
+      height:100%;
+      max-height:none;
+      padding:10px;
+      border-width:3px;
+      box-shadow:none;
+      display:grid;
+      grid-template-rows:auto minmax(0,1fr) auto auto;
+      gap:7px;
+      overflow:hidden;
+    }
+    #mapOverlay h2{
+      font-size:21px;
+      margin:0;
+      text-align:center;
+    }
+    #mapCanvas{
+      width:100%;
+      height:100%;
+      min-height:0;
+      object-fit:contain;
+      align-self:stretch;
+      justify-self:stretch;
+    }
+    #mapLegend{
+      margin:0;
+      justify-content:center;
+      gap:6px 12px;
+      font-size:13px;
+    }
+    #mapOverlay p{
+      display:none;
+    }
+    #closeMap{
+      position:relative;
+      width:100%;
+      margin:0;
+      padding:11px 12px;
+      font-size:17px;
+      font-weight:700;
+    }
+    .grid2{
+      grid-template-columns:1fr;
+    }
+    .marketActions{
+      grid-template-columns:1fr;
+    }
+    #cargoPanel{
+      display:none;
+      width:100%;
+      padding:4px 7px;
+      text-align:center;
+    }
+    #message{top:136px}
+    #prompt{top:184px}
+    #zoomControls{
+      top:238px;
+      right:7px;
+      grid-template-columns:38px;
+      gap:4px;
+    }
+    #zoomControls button{
+      width:38px;
+      height:38px;
+      font-size:21px;
+    }
+    #zoomReadout{
+      width:38px;
+      font-size:9px;
+    }
+    #market .window{
+      width:98%;
+      max-height:96dvh;
+      padding:12px;
+    }
+    #marketTitle{
+      font-size:24px;
+      margin-bottom:8px;
+    }
+    .marketSummary{
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:7px;
+      margin:8px 0 10px;
+    }
+    .marketStat{padding:8px 6px}
+    .marketStat span{font-size:11px}
+    .marketStat b{font-size:16px}
+    .marketRow{
+      align-items:center;
+      font-size:14px;
+    }
+    #market .card{padding:9px}
+    #market .card h3{
+      margin:.1em 0 .35em;
+      font-size:18px;
+    }
+    #market .window p{
+      margin:.5em 0;
+      font-size:14px;
+      line-height:1.3;
+    }
+    #market .marketActions{gap:8px}
+    #market .marketActions button{
+      min-height:52px;
+      font-size:15px;
+      font-weight:700;
+    }
+    #settings .window{
+      width:94%;
+      max-width:520px;
+    }
+
+    #systemPanel{
+      position:static;
+      left:auto;
+      right:auto;
+      top:auto;
+      transform:none;
+      min-width:0;
+      width:100%;
+      font-size:11px;
+      line-height:1.15;
+      padding:5px 7px;
+      text-align:center;
+      white-space:normal;
+    }
+    #message{
+      top:208px;
+      max-width:84%;
+    }
+    #prompt{
+      top:254px;
+      max-width:min(78%, 330px);
+    }
+    #zoomControls{top:302px}
+    #tapHint{
+      left:50%;
+      right:auto;
+      width:min(calc(100% - 24px), 320px);
+      max-width:calc(100% - 24px);
+      white-space:normal;
+      text-align:center;
+      line-height:1.15;
+      bottom:calc(env(safe-area-inset-bottom, 0px) + 176px);
+      padding:4px 7px;
+      font-size:9px;
+    }
+    #inventoryGrid{grid-template-columns:1fr}
+    .deliveryActions{grid-template-columns:1fr}
+    .rewardAmount{font-size:30px}
+    .tradeRow,.fleetRow,.crewRow,.missionRow{
+      grid-template-columns:minmax(0,1fr) auto;
+    }
+    .tradeRow>div:nth-child(2),.fleetRow>div:nth-child(2),
+    .crewRow>div:nth-child(2),.missionRow>div:nth-child(2){
+      grid-column:2;
+    }
+    .tradeRow .rowActions,.fleetRow .rowActions,.crewRow .rowActions,.missionRow .rowActions{
+      grid-column:1 / -1;
+      justify-content:stretch;
+    }
+    .rowActions button{flex:1}
+
+  }
+
+  /* ===== Grand Expansion systems ===== */
+  #targetPanel{
+    position:absolute;
+    right:10px;
+    top:150px;
+    z-index:4;
+    display:none;
+    min-width:190px;
+    max-width:280px;
+    pointer-events:none;
+    text-align:left;
+    font-size:12px;
+  }
+  #targetPanel.visible{display:block}
+  .targetBars{display:grid;gap:4px;margin-top:5px}
+  .targetBars .progressBar{width:100%;height:9px}
+  .targetCrew i{background:#83b766}
+  .skillTreeGrid{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:10px;
+  }
+  .skillBranch{
+    border:3px solid #795532;
+    background:#f4e5b9;
+    padding:10px;
+  }
+  .skillBranch h3{margin:.1em 0 .5em}
+  .skillNode{
+    border-top:1px dashed #9b7a50;
+    padding:8px 0;
+  }
+  .skillNode:first-of-type{border-top:0}
+  .skillNode button{width:100%;margin-top:5px}
+  .skillDots{letter-spacing:2px;color:#9a6f28}
+  .storyPortrait{
+    float:left;
+    width:48px;height:48px;
+    border:3px solid #795532;
+    background:#d8bd83;
+    margin:0 9px 5px 0;
+    display:grid;place-items:center;
+    font-size:25px;
+  }
+  .campaignCard{overflow:auto}
+  .economyStrip{
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:6px;
+    margin:8px 0;
+  }
+  .economyStrip .marketStat{padding:6px 4px}
+  .mapToolbar{
+    display:flex;
+    flex-wrap:wrap;
+    gap:5px;
+    justify-content:center;
+  }
+  .mapToolbar button.active{
+    outline:3px solid #d7ae55;
+    background:#76502c;
+  }
+  #tutorialPanel{
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform:translate(-50%,-50%);
+    z-index:7;
+    width:min(86%,390px);
+    background:rgba(8,13,18,.94);
+    border:3px solid #d0a25a;
+    padding:12px;
+    text-align:center;
+    pointer-events:none;
+    display:none;
+  }
+  #tutorialPanel.visible{display:block}
+  #tutorialPanel b{color:#ffd56a}
+  #regionBanner{
+    position:absolute;
+    left:50%;
+    top:37%;
+    transform:translate(-50%,-50%);
+    z-index:2;
+    font-size:24px;
+    font-weight:800;
+    text-shadow:3px 3px #000;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .45s;
+  }
+  #regionBanner.show{opacity:.88}
+  .saveManager{
+    display:grid;
+    gap:8px;
+  }
+  .saveSlotRow{
+    display:grid;
+    grid-template-columns:1fr repeat(2,auto);
+    align-items:center;
+    gap:6px;
+    border:2px solid #795532;
+    background:#f4e5b9;
+    padding:8px;
+  }
+  .settingsSelect{
+    width:100%;
+    padding:9px;
+    background:#f4e5b9;
+    color:#51351f;
+    border:2px solid #795532;
+    font:inherit;
+  }
+  #gameShell.hud-compact #objective,
+  #gameShell.hud-compact #systemPanel{
+    display:none;
+  }
+  #gameShell.hud-compact #stats{
+    opacity:.88;
+  }
+  #gameShell.hud-auto #objective.autoHidden,
+  #gameShell.hud-auto #systemPanel.autoHidden{
+    display:none;
+  }
+  .routeStop{
+    display:inline-block;
+    background:#e3ca8e;
+    border:1px solid #795532;
+    padding:2px 5px;
+    margin:2px;
+  }
+  .bossName{color:#ff8377;font-weight:800}
+  .warningText{color:#b3342c;font-weight:800}
+  .lowSupply{color:#ff8c75}
+  .ammoGrid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:6px;
+  }
+  .ammoCard{
+    border:2px solid #795532;
+    padding:7px;
+    background:#f4e5b9;
+    text-align:center;
+  }
+  @media (pointer:coarse), (max-width:760px){
+    #targetPanel{
+      top:auto;
+      right:7px;
+      bottom:calc(env(safe-area-inset-bottom,0px) + 320px);
+      min-width:150px;
+      max-width:44%;
+      font-size:10px;
+      padding:5px;
+    }
+    .skillTreeGrid{grid-template-columns:1fr}
+    .economyStrip{grid-template-columns:repeat(2,1fr)}
+    .saveSlotRow{grid-template-columns:1fr 1fr}
+    .saveSlotRow strong{grid-column:1/-1}
+    #tutorialPanel{top:48%}
+    #regionBanner{font-size:19px}
+  }
+
+</style>
+</head>
+<body>
+<div id="gameShell">
+  <canvas id="game" width="960" height="576" aria-label="Tide and Timber game"></canvas>
+
+  <div id="hud">
+    <div id="stats" class="panel"></div>
+    <div id="objective" class="panel"></div>
+    <div id="cargoPanel" class="panel"></div>
+  </div>
+  <div id="systemPanel" class="panel"></div>
+  <div id="targetPanel" class="panel"></div>
+  <div id="tutorialPanel"></div>
+  <div id="regionBanner"></div>
+
+  <div id="topButtons">
+    <button id="helpBtn" title="Help">?</button>
+    <button id="journalBtn" title="Journal, missions, and discoveries">☷</button>
+    <button id="settingsBtn" title="Display and control settings">⚙</button>
+    <button id="fullscreenBtn" title="Fullscreen">⛶</button>
+    <button id="muteBtn" title="Sound">♪</button>
+    <button id="saveBtn" title="Save">Save</button>
+  </div>
+
+  <div id="zoomControls" aria-label="Zoom and camera controls">
+    <button id="zoomInBtn" title="Zoom in">+</button>
+    <div id="zoomReadout">100%</div>
+    <button id="zoomOutBtn" title="Zoom out">−</button>
+    <button id="recenterBtn" title="Center camera on ship">⌖</button>
+  </div>
+
+  <div id="message"></div>
+  <div id="prompt"></div>
+  <div id="legend">
+    Sail <span class="key">WASD</span> · Fish <span class="key">F</span> · Dock/Search <span class="key">E</span> · Fire <span class="key">Space</span> · Map <span class="key">M</span>
+  </div>
+  <div id="tapHint">Tap to sail · drag 2 fingers to pan · pinch to zoom</div>
+
+  <div id="touchControls">
+    <div id="touchLeft">
+      <div id="stickLabel">DRAG TO SAIL</div>
+      <div id="joystickBase" aria-label="Virtual joystick">
+        <div id="joystickKnob"></div>
+      </div>
+    </div>
+    <div id="touchRight">
+      <button class="touchBtn contextAction" data-tap="Action">ACTION</button>
+      <button class="touchBtn" data-tap="Space">FIRE</button>
+      <button class="touchBtn" data-tap="Ammo">ROUND</button>
+      <button class="touchBtn" data-tap="KeyM">MAP</button>
+    </div>
+  </div>
+
+  <div id="intro" class="overlay open">
+    <div class="window">
+      <h1>⚓ TIDE &amp; TIMBER</h1>
+      <h3>Expanded Edition</h3>
+      <p>Fish, trade, take missions, hire specialists, discover lost landmarks, survive weather, fight and board hostile ships, and build a fleet from a canoe to a royal galleon.</p>
+      <div class="grid2">
+        <div class="card">
+          <b>How to play</b>
+          <p><span class="key">WASD</span> / arrows — sail<br>
+          <span class="key">F</span> — fish near ripples<br>
+          <span class="key">E</span> — dock or open treasure<br>
+          <span class="key">Space</span> — fire cannons<br>
+          <span class="key">M</span> — world map<br>
+          drag two fingers — pan camera<br>
+          pinch two fingers — zoom<br>
+          <span class="key">⌖</span> — center camera</p>
+        </div>
+        <div class="card">
+          <b>Captain's advice</b>
+          <p>River trout fetch more in coastal towns. Deep-sea tuna are valuable but dangerous. Large warships cannot enter the narrow rivers. Enemy ships drop coin and cargo.</p>
+        </div>
+      </div>
+      <p class="muted">Progress saves automatically in this browser.</p>
+      <button id="startBtn">Set Sail</button>
+      <button id="newBtn">New Voyage</button>
+    </div>
+  </div>
+
+  <div id="market" class="overlay">
+    <div class="window">
+      <h2 id="marketTitle">Harbor Market</h2>
+      <div id="marketBody"></div>
+      <div class="marketActions">
+        <button id="leaveBtn">Leave harbor [E / Esc]</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div id="fishingOverlay" class="overlay">
+    <div class="window">
+      <h2>Cast the Line</h2>
+      <p id="fishGameText">Reel in when the gold marker is inside the green water.</p>
+      <div id="fishTrack">
+        <div id="fishTarget"></div>
+        <div id="fishMarker"></div>
+      </div>
+      <button id="reelBtn">REEL!</button>
+      <button id="cancelFishBtn">Cancel</button>
+    </div>
+  </div>
+
+  <div id="journalOverlay" class="overlay">
+    <div class="window">
+      <h2>Captain's Journal</h2>
+      <div class="journalTabs">
+        <button data-journal-tab="missions">Missions</button>
+        <button data-journal-tab="discoveries">Discoveries</button>
+        <button data-journal-tab="crew">Crew & Reputation</button>
+        <button data-journal-tab="skills">Captain Skills</button>
+        <button data-journal-tab="story">Story</button>
+        <button data-journal-tab="achievements">Achievements</button>
+      </div>
+      <div id="journalMissions" class="journalPage active"></div>
+      <div id="journalDiscoveries" class="journalPage"></div>
+      <div id="journalCrew" class="journalPage"></div>
+      <div id="journalSkills" class="journalPage"></div>
+      <div id="journalStory" class="journalPage"></div>
+      <div id="journalAchievements" class="journalPage"></div>
+      <button id="closeJournal">Back to sea</button>
+    </div>
+  </div>
+
+  <div id="inventoryOverlay" class="overlay">
+    <div class="window">
+      <h2>Cargo Hold</h2>
+      <div id="inventorySummary"></div>
+      <div id="inventoryGrid"></div>
+      <button id="closeInventory">Close</button>
+    </div>
+  </div>
+
+  <div id="deliveryOverlay" class="overlay">
+    <div class="window">
+      <h2>Complete Delivery?</h2>
+      <p>You have reached the correct harbor with the required cargo.</p>
+      <div class="deliveryManifest">
+        <span id="deliveryGoodsName" class="goodsName">Goods</span>
+        <span id="deliveryGoodsQty" class="goodsQty">0 crates</span>
+      </div>
+      <p id="deliveryDestination"></p>
+      <p id="deliveryRewardPreview"></p>
+      <div class="deliveryActions">
+        <button id="confirmDeliveryBtn">Deliver Goods</button>
+        <button id="cancelDeliveryBtn">Keep Cargo for Now</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rewardOverlay" class="overlay">
+    <div class="window rewardWindow">
+      <div id="rewardParticles"></div>
+      <h1>Mission Complete!</h1>
+      <p id="rewardMissionText"></p>
+      <div class="rewardGrid">
+        <div class="rewardCard goldReward">
+          <span id="rewardGoldCount" class="rewardAmount">+0</span>
+          <span class="rewardLabel">Gold</span>
+        </div>
+        <div class="rewardCard skillReward">
+          <span id="rewardSkillCount" class="rewardAmount">+0</span>
+          <span class="rewardLabel">Skill Points</span>
+        </div>
+      </div>
+      <button id="rewardContinueBtn">Continue</button>
+    </div>
+  </div>
+
+  <div id="deathOverlay" class="overlay">
+    <div class="window" style="text-align:center;max-width:520px;">
+      <h1 style="color:#8b2520;">☠ Your Ship Sank!</h1>
+      <p id="deathSummary"></p>
+      <p>Your crew dragged you from the wreck and returned you to your last harbor.</p>
+      <button id="deathContinueBtn" style="width:100%;min-height:54px;font-size:18px;">Return to Harbor</button>
+    </div>
+  </div>
+
+  <div id="help" class="overlay">
+    <div class="window">
+      <h2>Captain's Log</h2>
+      <div class="grid2">
+        <div class="card"><b>Fishing</b><p>Sail beside fish ripples and use ACTION or <span class="key">F</span>. Time the reel marker for better catches and rare fish.</p></div>
+        <div class="card"><b>Markets</b><p>Press <span class="key">E</span> beside a harbor. Sell fish, repair, upgrade ships, and improve your rigging for greater sailing speed.</p></div>
+        <div class="card"><b>Combat</b><p>Use round shot for hulls, chain shot to slow enemies, or grapeshot against crews. Damaged ships can be boarded.</p></div>
+        <div class="card"><b>Exploration</b><p>Find named landmarks, survive changing weather, mark your chart, and take missions from every harbor.</p></div>
+      </div>
+      <p><b>Ship path:</b> Canoe → River Skiff → Coastal Cog → Armed Caravel → Royal Galleon.</p>
+      <button id="closeHelp">Back to sea</button>
+      <button id="resetBtn">Erase save &amp; restart</button>
+    </div>
+  </div>
+
+
+  <div id="settings" class="overlay">
+    <div class="window">
+      <h2>Display &amp; Controls</h2>
+      <div class="settingGroup">
+        <h3>Text size</h3>
+        <div class="choiceRow">
+          <button class="sizeChoice" data-setting="text" data-size="small">Small</button>
+          <button class="sizeChoice" data-setting="text" data-size="normal">Normal</button>
+          <button class="sizeChoice" data-setting="text" data-size="large">Large</button>
+        </div>
+      </div>
+      <div class="settingGroup">
+        <h3>Touch-control size</h3>
+        <div class="choiceRow">
+          <button class="sizeChoice" data-setting="controls" data-size="small">Small</button>
+          <button class="sizeChoice" data-setting="controls" data-size="normal">Normal</button>
+          <button class="sizeChoice" data-setting="controls" data-size="large">Large</button>
+        </div>
+      </div>
+      <div class="settingGroup">
+        <h3>Camera mode</h3>
+        <div class="choiceRow" style="grid-template-columns:1fr 1fr;">
+          <button class="sizeChoice" data-setting="camera" data-size="follow">Follow ship</button>
+          <button class="sizeChoice" data-setting="camera" data-size="free">Free camera</button>
+        </div>
+      </div>
+      <p class="muted">Pinch the sea to zoom, or use the + and − buttons.</p>
+      
+      <div class="settingGroup">
+        <h3>HUD mode</h3>
+        <select id="hudModeSelect" class="settingsSelect">
+          <option value="full">Full HUD</option>
+          <option value="compact">Compact HUD</option>
+          <option value="auto">Auto-collapse</option>
+        </select>
+      </div>
+      <div class="settingGroup">
+        <h3>Graphics</h3>
+        <select id="graphicsSelect" class="settingsSelect">
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+      </div>
+      <div class="settingGroup">
+        <h3>Save management</h3>
+        <div class="saveManager">
+          <div class="saveSlotRow"><strong>Slot 1</strong><button data-save-slot="1">Save</button><button data-load-slot="1">Load</button></div>
+          <div class="saveSlotRow"><strong>Slot 2</strong><button data-save-slot="2">Save</button><button data-load-slot="2">Load</button></div>
+          <div class="saveSlotRow"><strong>Slot 3</strong><button data-save-slot="3">Save</button><button data-load-slot="3">Load</button></div>
+          <button id="exportSaveBtn">Export current save</button>
+          <label class="buttonLike" style="display:block;text-align:center">
+            Import save
+            <input id="importSaveInput" type="file" accept=".json,application/json" style="display:none">
+          </label>
+        </div>
+      </div>
+
+      <button id="closeSettings">Done</button>
+    </div>
+  </div>
+
+  <div id="mapOverlay" class="overlay">
+    <div class="window" style="width:min(900px,97%);">
+      <h2>Charted Waters</h2>
+      <canvas id="mapCanvas" width="576" height="720"></canvas>
+      <div id="mapLegend">
+        <span class="mapKey"><i class="mapDot" style="background:#fff"></i>You</span>
+        <span class="mapKey"><i class="mapDot" style="background:#ffd65e"></i>Harbor</span>
+        <span class="mapKey"><i class="mapDot" style="background:#d84a43"></i>Enemy</span>
+      </div>
+      <p class="muted">Local chart centered on your ship.</p>
+      <div class="mapToolbar">
+        <button id="mapZoomInBtn">Map +</button>
+        <button id="mapZoomOutBtn">Map −</button>
+        <button id="mapMissionBtn">Mission</button>
+        <button id="mapMarkerModeBtn">Tap: Pan</button>
+        <button class="mapFilter active" data-map-filter="ports">Ports</button>
+        <button class="mapFilter active" data-map-filter="enemies">Enemies</button>
+        <button class="mapFilter active" data-map-filter="discoveries">Discoveries</button>
+      </div>
+      <button id="markMapBtn">Place marker at ship</button>
+      <button id="closeMap">← Back to sea</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+const canvas = document.getElementById('game');
+const IS_MOBILE = window.matchMedia('(pointer:coarse), (max-width:760px)').matches;
+if(IS_MOBILE){
+  canvas.width = 576;
+  canvas.height = 960;
+
+  // On phones, weather/ammo/reload belongs directly beneath the mission
+  // panel. Appending it to the HUD removes fragile pixel-position gaps.
+  const mobileHud=document.getElementById('hud');
+  const mobileSystemPanel=document.getElementById('systemPanel');
+  if(mobileHud && mobileSystemPanel)mobileHud.appendChild(mobileSystemPanel);
+}
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const mapCanvas = document.getElementById('mapCanvas');
+if(IS_MOBILE){
+  mapCanvas.width = 576;
+  mapCanvas.height = 720;
+}
+const mctx = mapCanvas.getContext('2d');
+mctx.imageSmoothingEnabled = false;
+
+const W = canvas.width, H = canvas.height;
+const BASE_TILE = IS_MOBILE ? 28 : 16;
+const MIN_ZOOM = IS_MOBILE ? 0.72 : 0.8;
+const MAX_ZOOM = IS_MOBILE ? 1.75 : 1.45;
+let zoomLevel = 1;
+let TILE = BASE_TILE;
+let VIEW_W = W / TILE;
+let VIEW_H = H / TILE;
+function setZoom(value, announce=false){
+  zoomLevel = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value));
+  TILE = Math.max(10, Math.round(BASE_TILE * zoomLevel));
+  VIEW_W = W / TILE;
+  VIEW_H = H / TILE;
+  const readout=document.getElementById('zoomReadout');
+  if(readout) readout.textContent=`${Math.round(zoomLevel*100)}%`;
+  if(announce && player) toast(`Zoom ${Math.round(zoomLevel*100)}%`);
+}
+const WORLD_W = 128, WORLD_H = 96;
+const SAVE_KEY = 'tideAndTimberSave_v1';
+const UI_SETTINGS_KEY = 'tideAndTimberUI_v1';
+
+const SHIPS = [
+  {name:'One-Man Canoe', cost:0, cargo:6, hull:6, speed:4.0, cannons:0, range:0, river:true, turn:1.25, fishBonus:1, stealth:.45, role:'Silent river explorer'},
+  {name:'River Skiff', cost:65, cargo:14, hull:12, speed:4.4, cannons:1, range:5.3, river:true, turn:1.18, fishBonus:1, stealth:.25, role:'Fast river patrol boat'},
+  {name:'Coastal Cog', cost:190, cargo:30, hull:24, speed:3.7, cannons:2, range:6.0, river:true, turn:.82, fishBonus:2, stealth:.05, role:'Heavy trader and fishing vessel'},
+  {name:'Armed Caravel', cost:520, cargo:52, hull:38, speed:4.8, cannons:3, range:6.8, river:false, turn:1.05, fishBonus:1, stealth:0, role:'Fast ocean hunter'},
+  {name:'Royal Galleon', cost:1250, cargo:90, hull:64, speed:3.8, cannons:5, range:7.6, river:false, turn:.72, fishBonus:2, stealth:0, role:'Dominant broadside warship'}
+];
+
+const SPEED_UPGRADE_COSTS = [40, 80, 140, 230, 360];
+const SPEED_BONUS_PER_LEVEL = 0.10;
+
+const FLAG_OPTIONS = [
+  {name:'Red',color:'#d84a43'},
+  {name:'Gold',color:'#f0c24e'},
+  {name:'Blue',color:'#6cb4d9'},
+  {name:'Green',color:'#7acb79'},
+  {name:'Purple',color:'#b27bd6'},
+  {name:'White',color:'#eeeeee'}
+];
+
+const FIGUREHEAD_OPTIONS = {
+  mermaid:{name:'Mermaid',cost:100,desc:'A golden mermaid carved for luck and safe passage.'},
+  cross:{name:'Cross',cost:100,desc:'A bright cross mounted proudly at the bow.'},
+  shark:{name:'Shark',cost:100,desc:'A fierce shark head meant to intimidate rivals.'}
+};
+
+const FISH = {
+  herring:{name:'Herring', base:5, color:'#d7e4d8'},
+  trout:{name:'River Trout', base:9, color:'#e69364'},
+  tuna:{name:'Bluefin Tuna', base:16, color:'#7bbbd6'}
+};
+
+const PORTS = [
+  {name:'Reedmouth', x:43, y:47, prices:{herring:5,trout:11,tuna:15}, desc:'A river market hungry for ocean fish.'},
+  {name:'Northwatch', x:65, y:29, prices:{herring:7,trout:8,tuna:18}, desc:'A cold harbor beneath the northern cliffs.'},
+  {name:'Eastmere', x:82, y:48, prices:{herring:6,trout:13,tuna:17}, desc:'A wealthy port where river trout are prized.'},
+  {name:'Sunharbor', x:65, y:64, prices:{herring:8,trout:9,tuna:20}, desc:'A southern spice port with rich buyers.'}
+];
+
+const GOODS = {
+  herring:{name:'Herring',base:5,color:'#d7e4d8',kind:'fish'},
+  trout:{name:'River Trout',base:9,color:'#e69364',kind:'fish'},
+  tuna:{name:'Bluefin Tuna',base:16,color:'#7bbbd6',kind:'fish'},
+  timber:{name:'Timber',base:8,color:'#9a683b',kind:'trade'},
+  salt:{name:'Salt',base:7,color:'#eee7d0',kind:'trade'},
+  grain:{name:'Grain',base:6,color:'#d9bd58',kind:'trade'},
+  wool:{name:'Wool',base:10,color:'#e6ded0',kind:'trade'},
+  iron:{name:'Iron',base:15,color:'#87919a',kind:'trade'},
+  spices:{name:'Spices',base:24,color:'#c86b3b',kind:'trade'},
+  medicine:{name:'Medicine',base:30,color:'#91c77f',kind:'trade'}
+};
+const GOOD_KEYS=Object.keys(GOODS);
+const TRADE_MODIFIERS=[
+  {timber:.78,salt:1.05,grain:.9,wool:1.1,iron:1.2,spices:1.35,medicine:1.2},
+  {timber:1.15,salt:.8,grain:1.25,wool:.82,iron:.92,spices:1.45,medicine:1.3},
+  {timber:1.05,salt:1.12,grain:.82,wool:1.25,iron:1.18,spices:.95,medicine:.9},
+  {timber:1.25,salt:1.15,grain:1.2,wool:1.05,iron:1.3,spices:.72,medicine:1.1}
+];
+const CREW_ROLES={
+  navigator:{name:'Navigator',cost:120,desc:'Reveals more of the map and nearby landmarks.'},
+  fisher:{name:'Master Fisher',cost:95,desc:'Wider fishing target and larger catches.'},
+  gunner:{name:'Master Gunner',cost:165,desc:'Faster cannon reloads and stronger boarding.'},
+  carpenter:{name:'Ship Carpenter',cost:140,desc:'Cheaper repairs and reduced storm damage.'},
+  merchant:{name:'Merchant Factor',cost:180,desc:'Better buying and selling prices.'}
+};
+const DISCOVERIES=[
+  {id:'whisper_cove',name:'Whisper Cove',x:50,y:49,reward:30,desc:'A sheltered cove used by old smugglers.'},
+  {id:'monastery',name:'Ruined Tide Monastery',x:72,y:43,reward:45,desc:'Barnacle-covered bells ring beneath the waves.'},
+  {id:'falls',name:'Silverfin Falls',x:24,y:31,reward:35,desc:'A river waterfall alive with trout.'},
+  {id:'lighthouse',name:'Old Lantern Isle',x:53,y:70,reward:55,desc:'A dead lighthouse overlooking the southern passage.'},
+  {id:'reef',name:'Crown Reef',x:76,y:61,reward:50,desc:'A brilliant but dangerous reef.'},
+  {id:'wreck',name:'The Queen’s Wreck',x:58,y:36,reward:70,desc:'The ribs of a royal treasure ship.'},
+  {id:'tunnel',name:'Smuggler’s Cut',x:101,y:49,reward:60,desc:'A narrow channel hidden behind reeds.'},
+  {id:'grounds',name:'Leviathan Grounds',x:61,y:51,reward:80,desc:'Deep water where enormous tuna gather.'}
+];
+const WEATHER_TYPES=[
+  {id:'clear',name:'Clear Skies',speed:1,visibility:1,desc:'Calm and dependable.'},
+  {id:'tailwind',name:'Strong Trade Wind',speed:1.2,visibility:1,desc:'Fast sailing toward the east.'},
+  {id:'headwind',name:'Western Gale',speed:.82,visibility:1,desc:'Hard sailing toward the west.'},
+  {id:'fog',name:'Sea Fog',speed:.92,visibility:.55,desc:'Visibility is sharply reduced.'},
+  {id:'storm',name:'Thunderstorm',speed:.78,visibility:.7,desc:'Open water can damage the hull.'}
+];
+const AMMO_TYPES={
+  round:{name:'ROUND',desc:'Heavy hull damage'},
+  chain:{name:'CHAIN',desc:'Damages sails and slows ships'},
+  grape:{name:'GRAPE',desc:'Weak hull damage but devastates crews'}
+};
+
+
+let rngState = 0x9e3779b9;
+function rand(){
+  rngState |= 0;
+  rngState = rngState + 0x6D2B79F5 | 0;
+  let t = rngState;
+  t = Math.imul(t ^ t >>> 15, t | 1);
+  t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+}
+function rnd(a,b){return a + rand()*(b-a)}
+function irnd(a,b){return Math.floor(rnd(a,b+1))}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+
+const world = new Uint8Array(WORLD_W*WORLD_H); // 0 deep, 1 shallow, 2 land, 3 river
+const explored = new Uint8Array(WORLD_W*WORLD_H);
+const idx = (x,y)=>y*WORLD_W+x;
+const tileAt = (x,y)=>{
+  const tx=Math.floor(x), ty=Math.floor(y);
+  if(tx<0||ty<0||tx>=WORLD_W||ty>=WORLD_H) return 2;
+  return world[idx(tx,ty)];
+};
+
+function ellipse(x,y,cx,cy,rx,ry){
+  return ((x-cx)*(x-cx))/(rx*rx)+((y-cy)*(y-cy))/(ry*ry);
+}
+function generateWorld(){
+  for(let y=0;y<WORLD_H;y++){
+    for(let x=0;x<WORLD_W;x++){
+      let land =
+        ellipse(x,y,21,45,20,35)<1 ||
+        ellipse(x,y,27,22,15,18)<1 ||
+        ellipse(x,y,104,45,22,31)<1 ||
+        ellipse(x,y,98,68,13,18)<1 ||
+        ellipse(x,y,65,17,16,11)<1 ||
+        ellipse(x,y,66,78,20,13)<1 ||
+        ellipse(x,y,53,49,5,4)<1 ||
+        ellipse(x,y,72,46,4,6)<1 ||
+        ellipse(x,y,52,70,4,3)<1;
+      // Roughen the coast.
+      const coastNoise = Math.sin(x*.71)+Math.sin(y*.53)+Math.sin((x+y)*.29);
+      if(land && coastNoise < -2.25) land=false;
+      world[idx(x,y)] = land ? 2 : 0;
+    }
+  }
+
+  // Shallow water around every coast.
+  const copy = world.slice();
+  for(let y=1;y<WORLD_H-1;y++){
+    for(let x=1;x<WORLD_W-1;x++){
+      if(copy[idx(x,y)]!==0) continue;
+      let near=false;
+      for(let yy=-2;yy<=2;yy++) for(let xx=-2;xx<=2;xx++){
+        if(copy[idx(x+xx,y+yy)]===2) near=true;
+      }
+      if(near) world[idx(x,y)]=1;
+    }
+  }
+
+  // Carve western river from coast deep into the continent.
+  for(let x=3;x<=27;x++){
+    const y=Math.round(46 + Math.sin(x*.42)*2 + Math.sin(x*.13));
+    for(let w=-1;w<=1;w++) if(y+w>0&&y+w<WORLD_H) world[idx(x,y+w)]=3;
+  }
+  // Tributary.
+  for(let y=28;y<=46;y++){
+    const x=Math.round(24 + Math.sin(y*.38)*2);
+    for(let w=-1;w<=0;w++) world[idx(x+w,y)]=3;
+  }
+  // Eastern river.
+  for(let y=30;y<=58;y++){
+    const x=Math.round(103 + Math.sin(y*.31)*2.2);
+    for(let w=-1;w<=1;w++) world[idx(x+w,y)]=3;
+  }
+  // Southern island river.
+  for(let y=69;y<=84;y++){
+    const x=Math.round(64 + Math.sin(y*.45)*1.5);
+    world[idx(x,y)]=3;
+    if(y%3!==0) world[idx(x+1,y)]=3;
+  }
+
+  // Keep harbor approaches clear.
+  for(const p of PORTS){
+    for(let yy=-2;yy<=2;yy++) for(let xx=-2;xx<=2;xx++){
+      const x=p.x+xx,y=p.y+yy;
+      if(x>=0&&y>=0&&x<WORLD_W&&y<WORLD_H) world[idx(x,y)] = 1;
+    }
+  }
+  // Narrow land piers behind ports.
+  world[idx(41,47)]=2;
+  world[idx(65,27)]=2;
+  world[idx(84,48)]=2;
+  world[idx(65,66)]=2;
+}
+generateWorld();
+
+let player, fishSchools, treasures, enemies, particles, shots, floatingText;
+let missionOffers=[[],[],[],[]];
+let weather={type:'clear',timer:42,stormTick:5};
+let fishingGame=null;
+let wakeTimer=0;
+let lastMarketCycle=-1;
+let mapView={minX:0,minY:0,viewW:WORLD_W,viewH:WORLD_H};
+let mapDrag={active:false,pointerId:null,startX:0,startY:0,startMinX:0,startMinY:0};
+let keys = {};
+let virtualStick = {active:false, ax:0, ay:0, pointerId:null};
+let touchTarget = null;
+let canvasPointers = new Map();
+let pinchStart = null;
+let gestureHadPinch = false;
+let cameraPan = {x:0,y:0};
+let uiSettings = {text:'normal', controls:'normal', camera:'follow'};
+let lastTime = performance.now();
+let totalTime = 0;
+let autosaveTimer = 0;
+let spawnTimer = 0;
+let marketPort = null;
+let marketInputLockedUntil = 0;
+let marketExpandedSections = new Set();
+let pendingDeliveryMissionId=null;
+let rewardReturnPaused=false;
+let rewardAnimationId=0;
+let paused = true;
+let mapOpen = false;
+let muted = false;
+let messageTimer = 0;
+let audioCtx = null;
+
+function defaultPlayer(){
+  const cargo={};GOOD_KEYS.forEach(k=>cargo[k]=0);
+  return {
+    x:45,y:47,vx:0,vy:0,dirX:1,dirY:0,
+    ship:0,hull:SHIPS[0].hull,gold:5,speedLevel:0,
+    cargo,ownedShips:[true,false,false,false,false],
+    shipHulls:SHIPS.map((s,i)=>i===0?s.hull:s.hull),
+    lastPort:0,fireCooldown:0,fishCooldown:0,
+    portsFound:[true,false,false,false],
+    treasureFound:0,kills:0,lifetimeGold:5,quest:0,bob:0,
+    ammo:'round',crew:{navigator:0,fisher:0,gunner:0,carpenter:0,merchant:0},
+    reputation:[0,0,0,0],skillPoints:0,activeMission:null,missionHistory:[],
+    discoveries:[],achievements:[],mapMarkers:[],storyChapter:0,
+    customShipNames:SHIPS.map(s=>s.name),flagColor:'#d84a43',
+    figurehead:null,ownedFigureheads:[],
+    showTapHint:true,
+    tradeProfit:0,weatherSurvived:0
+  };
+}
+function normalizePlayer(raw){
+  const base=defaultPlayer();
+  const p=Object.assign(base,raw||{});
+  p.cargo=Object.assign(base.cargo,(raw&&raw.cargo)||{});
+  p.crew=Object.assign(base.crew,(raw&&raw.crew)||{});
+  p.ownedShips=Array.isArray(p.ownedShips)?p.ownedShips.slice(0,SHIPS.length):base.ownedShips;
+  while(p.ownedShips.length<SHIPS.length)p.ownedShips.push(false);
+  p.ownedShips[p.ship]=true;
+  p.shipHulls=Array.isArray(p.shipHulls)?p.shipHulls.slice(0,SHIPS.length):base.shipHulls;
+  while(p.shipHulls.length<SHIPS.length)p.shipHulls.push(SHIPS[p.shipHulls.length].hull);
+  p.reputation=Array.isArray(p.reputation)?p.reputation.slice(0,PORTS.length):base.reputation;
+  while(p.reputation.length<PORTS.length)p.reputation.push(0);
+  p.skillPoints=Math.max(0,Number(p.skillPoints)||0);
+  p.discoveries=Array.isArray(p.discoveries)?p.discoveries:[];
+  p.achievements=Array.isArray(p.achievements)?p.achievements:[];
+  p.mapMarkers=Array.isArray(p.mapMarkers)?p.mapMarkers:[];
+  p.missionHistory=Array.isArray(p.missionHistory)?p.missionHistory:[];
+  p.customShipNames=Array.isArray(p.customShipNames)?p.customShipNames.slice(0,SHIPS.length):SHIPS.map(s=>s.name);
+  while(p.customShipNames.length<SHIPS.length)p.customShipNames.push(SHIPS[p.customShipNames.length].name);
+  p.flagColor=p.flagColor||'#d84a43';
+
+  // Older saves stored figurehead as a boolean. Preserve those saves by
+  // converting an old fitted figurehead into the Mermaid style.
+  if(p.figurehead===true)p.figurehead='mermaid';
+  if(!FIGUREHEAD_OPTIONS[p.figurehead])p.figurehead=null;
+
+  p.ownedFigureheads=Array.isArray(p.ownedFigureheads)?p.ownedFigureheads.filter(k=>FIGUREHEAD_OPTIONS[k]):[];
+  if(p.figurehead&&!p.ownedFigureheads.includes(p.figurehead))p.ownedFigureheads.push(p.figurehead);
+
+  // Only brand-new games should show the mobile tap hint. Older saves that
+  // never had this field default to false so the hint does not reappear.
+  p.showTapHint = raw ? !!raw.showTapHint : true;
+
+  if(!AMMO_TYPES[p.ammo])p.ammo='round';
+  return p;
+}
+
+function cargoCount(){
+  return GOOD_KEYS.reduce((sum,k)=>sum+(player.cargo[k]||0),0);
+}
+function cargoValueAt(port){
+  return GOOD_KEYS.reduce((sum,k)=>sum+(player.cargo[k]||0)*sellPrice(port.index,k),0);
+}
+function marketWave(portIndex,key){
+  const cycle=Math.floor(totalTime/55);
+  let h=cycle*97+portIndex*31;
+  for(let i=0;i<key.length;i++)h=(h*33+key.charCodeAt(i))>>>0;
+  return .88+(h%25)/100;
+}
+function reputationBonus(portIndex){
+  return Math.min(.12,(player.reputation[portIndex]||0)*.012);
+}
+function rawPortPrice(portIndex,key){
+  if(FISH[key])return PORTS[portIndex].prices[key];
+  return GOODS[key].base*(TRADE_MODIFIERS[portIndex][key]||1);
+}
+function buyPrice(portIndex,key){
+  const merchant=player.crew.merchant?.07:0;
+  return Math.max(1,Math.ceil(rawPortPrice(portIndex,key)*marketWave(portIndex,key)*(1-merchant-reputationBonus(portIndex)/2)));
+}
+function sellPrice(portIndex,key){
+  const merchant=player.crew.merchant?.08:0;
+  return Math.max(1,Math.floor(rawPortPrice(portIndex,key)*marketWave(portIndex,key)*(1+merchant+reputationBonus(portIndex))));
+}
+function speedUpgradeCost(){
+  return SPEED_UPGRADE_COSTS[player.speedLevel] ?? null;
+}
+function speedBonusPercent(){return Math.round(player.speedLevel*SPEED_BONUS_PER_LEVEL*100)}
+function speedMultiplier(){return 1+player.speedLevel*SPEED_BONUS_PER_LEVEL}
+function effectiveShipSpeed(){return SHIPS[player.ship].speed*speedMultiplier()}
+function activeShipName(){return player.customShipNames?.[player.ship]||SHIPS[player.ship].name}
+function repairCost(){
+  const missing=Math.max(0,SHIPS[player.ship].hull-player.hull);
+  const discount=player.crew.carpenter?.25:0;
+  return Math.ceil(missing*1.5*(1-discount));
+}
+function unlockAchievement(id,name){
+  if(player.achievements.includes(id))return;
+  player.achievements.push(id);
+  toast(`Achievement: ${name}`,3);
+  sound('treasure');
+}
+function checkAchievements(){
+  if(cargoCount()>0)unlockAchievement('first_catch','First Catch');
+  if(player.tradeProfit>=100)unlockAchievement('merchant','Merchant of the Tides');
+  if(player.kills>=5)unlockAchievement('pirate_hunter','Pirate Hunter');
+  if(player.discoveries.length>=5)unlockAchievement('explorer','Coastwise Explorer');
+  if(player.ship===4)unlockAchievement('galleon','Royal Command');
+  if(player.speedLevel>=5)unlockAchievement('swift','Full Sail');
+}
+function missionText(m){
+  if(!m)return 'No active mission.';
+  if(m.type==='delivery')return `Deliver ${m.qty} ${GOODS[m.good].name} to ${PORTS[m.targetPort].name}.`;
+  if(m.type==='hunt')return `Sink ${m.qty} hostile ship${m.qty>1?'s':''}.`;
+  if(m.type==='treasure')return `Open ${m.qty} treasure chest${m.qty>1?'s':''}.`;
+  if(m.type==='explore')return `Discover ${DISCOVERIES.find(d=>d.id===m.discovery)?.name||'the landmark'}.`;
+  return `Catch ${m.qty} ${GOODS[m.good].name}.`;
+}
+function missionProgress(m){
+  if(!m)return '';
+  if(m.type==='delivery'||m.type==='fish')return `${Math.min(m.qty,player.cargo[m.good]||0)}/${m.qty}`;
+  return `${Math.min(m.qty,m.progress||0)}/${m.qty}`;
+}
+function generateMissionOffers(portIndex){
+  const others=[0,1,2,3].filter(i=>i!==portIndex);
+  const target=others[irnd(0,others.length-1)];
+  const tradeGoods=['timber','salt','grain','wool','iron','spices','medicine'];
+  const good=tradeGoods[irnd(0,tradeGoods.length-1)];
+  const fish=['herring','trout','tuna'][irnd(0,2)];
+  const undiscovered=DISCOVERIES.filter(d=>!player||!player.discoveries.includes(d.id));
+  const landmark=undiscovered.length?undiscovered[irnd(0,undiscovered.length-1)]:DISCOVERIES[irnd(0,DISCOVERIES.length-1)];
+  return [
+    {id:`d${Date.now()}${portIndex}${rand()}`,type:'delivery',origin:portIndex,targetPort:target,good,qty:irnd(3,7),reward:irnd(45,90),rep:2},
+    {id:`h${Date.now()}${portIndex}${rand()}`,type:'hunt',origin:portIndex,qty:irnd(1,3),progress:0,reward:irnd(70,130),rep:3},
+    rand()<.5
+      ?{id:`f${Date.now()}${portIndex}${rand()}`,type:'fish',origin:portIndex,good:fish,qty:irnd(3,7),reward:irnd(35,80),rep:2}
+      :{id:`e${Date.now()}${portIndex}${rand()}`,type:'explore',origin:portIndex,discovery:landmark.id,qty:1,progress:0,reward:landmark.reward+40,rep:3}
+  ];
+}
+function acceptMission(portIndex,offerIndex){
+  if(player.activeMission){toast('Finish or abandon your current mission first.');return}
+  const offer=missionOffers[portIndex][offerIndex];
+  if(!offer)return;
+  player.activeMission=JSON.parse(JSON.stringify(offer));
+  toast(`Mission accepted: ${missionText(player.activeMission)}`,4);
+  renderMarket();updateHUD();saveGame(true);
+}
+function abandonMission(){
+  if(!player.activeMission)return;
+  player.activeMission=null;
+  toast('Mission abandoned.');
+  renderJournal();updateHUD();
+}
+function deliveryMissionCanComplete(m=player.activeMission){
+  return !!(
+    m &&
+    m.type==='delivery' &&
+    player.lastPort===m.targetPort &&
+    (player.cargo[m.good]||0)>=m.qty
+  );
+}
+function createRewardParticles(){
+  const holder=document.getElementById('rewardParticles');
+  holder.innerHTML='';
+  const symbols=['◆','●','✦','◆','●','✦','◆','●'];
+  for(let i=0;i<22;i++){
+    const particle=document.createElement('span');
+    particle.className='rewardParticle';
+    particle.textContent=symbols[i%symbols.length];
+    particle.style.color=i%3===0?'#5b944f':'#d9a82f';
+    particle.style.setProperty('--dx',`${rnd(-210,210)}px`);
+    particle.style.setProperty('--dy',`${rnd(-230,130)}px`);
+    particle.style.setProperty('--rot',`${rnd(-260,260)}deg`);
+    particle.style.animationDelay=`${rnd(0,.22)}s`;
+    holder.appendChild(particle);
+  }
+}
+function animateRewardNumber(element,target,duration=850){
+  const animationId=rewardAnimationId;
+  const start=performance.now();
+  function step(now){
+    if(animationId!==rewardAnimationId)return;
+    const progress=clamp((now-start)/duration,0,1);
+    const eased=1-Math.pow(1-progress,3);
+    element.textContent=`+${Math.round(target*eased)}`;
+    if(progress<1)requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+function showMissionReward(m){
+  rewardReturnPaused=paused;
+  paused=true;
+  rewardAnimationId++;
+  document.getElementById('rewardMissionText').textContent=missionText(m);
+  document.getElementById('rewardGoldCount').textContent='+0';
+  document.getElementById('rewardSkillCount').textContent='+0';
+  document.getElementById('rewardOverlay').classList.add('open');
+  createRewardParticles();
+  animateRewardNumber(document.getElementById('rewardGoldCount'),m.reward,900);
+  animateRewardNumber(document.getElementById('rewardSkillCount'),m.rep,720);
+  sound('coin');
+  setTimeout(()=>sound('upgrade'),260);
+}
+function grantMissionRewards(m){
+  player.gold+=m.reward;
+  player.lifetimeGold+=m.reward;
+  player.skillPoints+=m.rep;
+  player.reputation[m.origin]=(player.reputation[m.origin]||0)+m.rep;
+  player.missionHistory.push({
+    text:missionText(m),
+    reward:m.reward,
+    skillPoints:m.rep
+  });
+  player.activeMission=null;
+  missionOffers[m.origin]=generateMissionOffers(m.origin);
+  updateQuest();
+  updateHUD();
+  saveGame(true);
+  showMissionReward(m);
+}
+function completeMission(confirmDelivery=false){
+  const m=player.activeMission;
+  if(!m)return false;
+
+  if(m.type==='delivery'){
+    if(!deliveryMissionCanComplete(m))return false;
+    if(!confirmDelivery)return false;
+    player.cargo[m.good]-=m.qty;
+  }else if(m.type==='fish'){
+    if((player.cargo[m.good]||0)<m.qty)return false;
+    player.cargo[m.good]-=m.qty;
+  }else if((m.progress||0)<m.qty){
+    return false;
+  }
+
+  grantMissionRewards(m);
+  return true;
+}
+function promptDeliveryMission(){
+  const m=player.activeMission;
+  if(!deliveryMissionCanComplete(m))return false;
+  if(!document.getElementById('market').classList.contains('open'))return false;
+
+  pendingDeliveryMissionId=m.id;
+  document.getElementById('deliveryGoodsName').textContent=GOODS[m.good].name;
+  document.getElementById('deliveryGoodsQty').textContent=
+    `${m.qty} ${m.qty===1?'unit':'units'} will be removed from your hold`;
+  document.getElementById('deliveryDestination').innerHTML=
+    `Deliver to <b>${PORTS[m.targetPort].name}</b>?`;
+  document.getElementById('deliveryRewardPreview').innerHTML=
+    `Reward: <b>${m.reward} gold</b> and <b>${m.rep} skill point${m.rep===1?'':'s'}</b>`;
+  document.getElementById('deliveryOverlay').classList.add('open');
+  return true;
+}
+function scheduleDeliveryPrompt(){
+  const m=player.activeMission;
+  if(!deliveryMissionCanComplete(m))return;
+  const missionId=m.id;
+  setTimeout(()=>{
+    if(
+      player.activeMission &&
+      player.activeMission.id===missionId &&
+      document.getElementById('market').classList.contains('open') &&
+      !document.getElementById('deliveryOverlay').classList.contains('open')
+    ){
+      promptDeliveryMission();
+    }
+  },720);
+}
+function updateMissionProgress(kind,id=null){
+  const m=player.activeMission;if(!m)return;
+  if(m.type===kind){
+    if(kind==='explore'&&m.discovery!==id)return;
+    m.progress=(m.progress||0)+1;
+    if(kind!=='delivery'&&kind!=='fish'&&m.progress>=m.qty)completeMission();
+    updateHUD();
+  }
+}
+function currentWeather(){return WEATHER_TYPES.find(w=>w.id===weather.type)||WEATHER_TYPES[0]}
+function chooseWeather(){
+  const roll=rand();
+  weather.type=roll<.42?'clear':roll<.58?'tailwind':roll<.72?'headwind':roll<.87?'fog':'storm';
+  weather.timer=rnd(35,65);weather.stormTick=5;
+  toast(`Weather: ${currentWeather().name} — ${currentWeather().desc}`,4);
+}
+function updateWeather(dt){
+  weather.timer-=dt;
+  if(weather.timer<=0)chooseWeather();
+  if(weather.type==='storm'&&tileAt(player.x,player.y)===0){
+    weather.stormTick-=dt;
+    if(weather.stormTick<=0){
+      weather.stormTick=rnd(5,8);
+      const reduction=(player.crew.carpenter?0.45:0)+ttSkillLevel('storm_guard')*.12;
+      const dmg=Math.max(1,Math.round((1+player.ship*.35)*(1-Math.min(.8,reduction))));
+      player.hull-=dmg;shakeScreen();floatText(player.x,player.y-1,`Storm -${dmg}`,'#9ed3ff');
+      if(player.hull<=0)playerSunk();
+    }
+  }
+}
+function marketRumor(portIndex){
+  const keys=GOOD_KEYS.filter(k=>GOODS[k].kind==='trade');
+  let best=keys[0],worst=keys[0];
+  keys.forEach(k=>{if(sellPrice(portIndex,k)>sellPrice(portIndex,best))best=k;if(buyPrice(portIndex,k)<buyPrice(portIndex,worst))worst=k});
+  return `${PORTS[portIndex].name} merchants are buying ${GOODS[best].name} dearly. ${GOODS[worst].name} is plentiful and cheap.`;
+}
+function objectiveText(){
+  if(player.activeMission)return `<span class="gold">Mission:</span> ${missionText(player.activeMission)} (${missionProgress(player.activeMission)})`;
+  if(player.storyChapter===0)return 'Catch fish, sell it at Reedmouth, and check the mission board.';
+  if(player.storyChapter===1)return 'Build a River Skiff and discover another harbor.';
+  if(player.storyChapter===2)return 'Complete missions, hire a crew, and hunt the pirate fleet.';
+  return 'Chart every landmark and command the Royal Galleon.';
+}
+function updateQuest(){
+  if(player.storyChapter===0&&player.lifetimeGold>10)player.storyChapter=1;
+  if(player.storyChapter===1&&player.ship>=1&&player.portsFound.filter(Boolean).length>=2)player.storyChapter=2;
+  if(player.storyChapter===2&&player.missionHistory.length>=3)player.storyChapter=3;
+  checkAchievements();
+}
+function newGame(){
+  player=defaultPlayer();
+  cameraPan.x=0;
+  cameraPan.y=0;
+  fishSchools=[];
+  treasures=[];
+  enemies=[];
+  particles=[];
+  shots=[];
+  floatingText=[];
+  explored.fill(0);
+  rngState=0x9e3779b9;
+  for(let i=0;i<38;i++) spawnFish();
+  // Guaranteed beginner shoal just east of Reedmouth.
+  fishSchools.unshift({x:47.2,y:47.2,kind:'herring',stock:7,maxStock:9,phase:0,regen:0});
+  for(let i=0;i<16;i++) spawnTreasure();
+  for(let i=0;i<13;i++) spawnEnemy();
+  missionOffers=[0,1,2,3].map(generateMissionOffers);
+  weather={type:'clear',timer:35,stormTick:5};
+  revealAround(player.x,player.y,7);
+  saveGame(true);
+  updateHUD();
+}
+function saveGame(silent=false){
+  if(!player) return;
+  const data={
+    player,
+    fishSchools,
+    treasures,
+    enemies,
+    missionOffers,
+    weather,
+    explored:Array.from(explored),
+    rngState
+  };
+  try{
+    localStorage.setItem(SAVE_KEY,JSON.stringify(data));
+    if(!silent) toast('Voyage saved.');
+  }catch(e){}
+}
+function loadGame(){
+  try{
+    const raw=localStorage.getItem(SAVE_KEY);
+    if(!raw){newGame();return false;}
+    const d=JSON.parse(raw);
+    player=normalizePlayer(d.player);
+    fishSchools=d.fishSchools||[];
+    treasures=d.treasures||[];
+    enemies=d.enemies||[];
+    missionOffers=Array.isArray(d.missionOffers)?d.missionOffers:[[],[],[],[]];
+    weather=Object.assign({type:'clear',timer:42,stormTick:5},d.weather||{});
+    particles=[]; shots=[]; floatingText=[];
+    if(Array.isArray(d.explored)) explored.set(d.explored.slice(0,explored.length));
+    rngState=d.rngState||0x9e3779b9;
+    return true;
+  }catch(e){newGame();return false;}
+}
+function eraseSave(){
+  try{localStorage.removeItem(SAVE_KEY);}catch(e){}
+  newGame();
+  closeAll();
+  paused=false;
+  toast('A new voyage begins.');
+}
+
+function randomWater(predicate=()=>true){
+  for(let n=0;n<5000;n++){
+    const x=irnd(2,WORLD_W-3), y=irnd(2,WORLD_H-3), t=tileAt(x,y);
+    if(t!==2 && predicate(x,y,t)) return {x:x+.5,y:y+.5,t};
+  }
+  return {x:60,y:50,t:0};
+}
+function spawnFish(){
+  const p=randomWater((x,y,t)=>PORTS.every(q=>Math.hypot(x-q.x,y-q.y)>4));
+  let kind=p.t===3?'trout':p.t===0?'tuna':'herring';
+  if(p.t===0 && rand()<.35) kind='herring';
+  fishSchools.push({x:p.x,y:p.y,kind,stock:irnd(4,9),maxStock:9,phase:rnd(0,6.28),regen:0});
+}
+function spawnTreasure(x=null,y=null){
+  let p;
+  if(x===null) p=randomWater((xx,yy,t)=>t!==0 && PORTS.every(q=>Math.hypot(xx-q.x,yy-q.y)>5));
+  else p={x,y,t:tileAt(x,y)};
+  treasures.push({x:p.x,y:p.y,value:irnd(18,75),opened:false,phase:rnd(0,6.28)});
+}
+function spawnEnemy(){
+  const p=randomWater((x,y,t)=>t!==3&&Math.hypot(x-45,y-47)>16);
+  const lvl=p.t===0?irnd(1,3):irnd(0,2);
+  const types=['pirate','smuggler','navy'];
+  const type=types[irnd(0,types.length-1)];
+  const maxHp=8+lvl*8;
+  enemies.push({
+    x:p.x,y:p.y,vx:0,vy:0,dir:rnd(0,6.28),level:lvl,type,
+    hp:maxHp,maxHp,crew:5+lvl*4,maxCrew:5+lvl*4,
+    cooldown:rnd(0,2),think:rnd(.5,2.5),aggro:false,bob:rnd(0,6.28),
+    slowTimer:0,surrender:false
+  });
+}
+
+function revealAround(x,y,r){
+  const cx=Math.floor(x),cy=Math.floor(y);
+  for(let yy=-r;yy<=r;yy++) for(let xx=-r;xx<=r;xx++){
+    const px=cx+xx,py=cy+yy;
+    if(px>=0&&py>=0&&px<WORLD_W&&py<WORLD_H && xx*xx+yy*yy<=r*r) explored[idx(px,py)]=1;
+  }
+}
+function toast(text,seconds=2.1){
+  const el=document.getElementById('message');
+  el.textContent=text; el.classList.add('show');
+  messageTimer=seconds;
+  if(IS_MOBILE)requestAnimationFrame(()=>positionMobileNotice(el,false));
+}
+function floatText(x,y,text,color='#fff'){
+  floatingText.push({x,y,text,color,life:1.2});
+}
+function sound(type){
+  if(muted) return;
+  try{
+    audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.connect(g); g.connect(audioCtx.destination);
+    const now=audioCtx.currentTime;
+    const map={coin:[660,.08],fish:[360,.08],shot:[90,.16],hit:[160,.1],upgrade:[440,.35],treasure:[740,.25]};
+    const [f,d]=map[type]||[300,.08];
+    o.frequency.setValueAtTime(f,now);
+    if(type==='shot') o.frequency.exponentialRampToValueAtTime(45,now+d);
+    if(type==='upgrade') o.frequency.linearRampToValueAtTime(880,now+d);
+    g.gain.setValueAtTime(.08,now); g.gain.exponentialRampToValueAtTime(.001,now+d);
+    o.start(now); o.stop(now+d);
+  }catch(e){}
+}
+
+function updateTapHint(){
+  const hint=document.getElementById('tapHint');
+  if(!hint)return;
+  hint.style.display=(IS_MOBILE && player && player.showTapHint)?'block':'none';
+}
+
+function updateHUD(){
+  const s=SHIPS[player.ship],hpPct=Math.max(0,Math.round(player.hull/s.hull*100));
+  const reloadPct=player.fireCooldown<=0?100:Math.max(0,100-player.fireCooldown/1.5*100);
+  const weatherNow=currentWeather();
+  if(IS_MOBILE){
+    const cargoKinds=GOOD_KEYS.filter(k=>player.cargo[k]>0);
+    const carried=cargoKinds.slice(0,1).map(k=>`${GOODS[k].name} ${player.cargo[k]}`).join('');
+    document.getElementById('stats').innerHTML=
+      `<b>${activeShipName()}</b> · <span class="gold">${Math.floor(player.gold)}g</span> · Hold ${cargoCount()}/${s.cargo}<br>`+
+      `Hull <span class="${hpPct<35?'bad':'good'}">${Math.ceil(player.hull)}/${s.hull}</span> · `+
+      `<b>Cargo:</b> ${carried||'Empty'}${cargoKinds.length>1?' …':''}`;
+    document.getElementById('objective').innerHTML=objectiveText();
+    document.getElementById('cargoPanel').innerHTML='';
+  }else{
+    document.getElementById('stats').innerHTML=
+      `<b>${activeShipName()}</b><br>Gold <span class="gold">${Math.floor(player.gold)}</span> · Cargo ${cargoCount()}/${s.cargo}<br>`+
+      `Hull ${Math.ceil(player.hull)}/${s.hull} · Speed ${effectiveShipSpeed().toFixed(1)} · Role: ${s.role}`;
+    document.getElementById('objective').innerHTML=`<b>Captain's Goal</b><br>${objectiveText()}`;
+    document.getElementById('cargoPanel').innerHTML='';
+  }
+  document.getElementById('systemPanel').innerHTML=
+    `<b>${weatherNow.name}</b> · ${AMMO_TYPES[player.ammo].name} · Reload `+
+    `<span class="progressBar"><i style="width:${reloadPct}%"></i></span>`;
+  const ammoBtn=document.querySelector('[data-tap="Ammo"]');
+  if(ammoBtn)ammoBtn.textContent=AMMO_TYPES[player.ammo].name;
+  updateTapHint();
+}
+
+function nearestPort(max=2.8){
+  let best=null,bd=max;
+  PORTS.forEach((p,i)=>{
+    const d=dist(player,p);
+    if(d<bd){best={...p,index:i};bd=d;}
+  });
+  return best;
+}
+function nearestFish(max=2.2){
+  let best=null,bd=max;
+  for(const f of fishSchools){
+    if(f.stock<=0) continue;
+    const d=dist(player,f);
+    if(d<bd){best=f;bd=d;}
+  }
+  return best;
+}
+function nearestTreasure(max=2.0){
+  let best=null,bd=max;
+  for(const t of treasures){
+    if(t.opened) continue;
+    const d=dist(player,t);
+    if(d<bd){best=t;bd=d;}
+  }
+  return best;
+}
+function nearestEnemy(max=999){
+  let best=null,bd=max;
+  for(const e of enemies){
+    if(e.hp<=0) continue;
+    const d=dist(player,e);
+    if(d<bd){best=e;bd=d;}
+  }
+  return best;
+}
+function nearestBoardable(max=2.1){
+  let best=null,bd=max;
+  for(const e of enemies){
+    if(e.hp<=0||(!e.surrender&&e.hp>e.maxHp*.32))continue;
+    const d=dist(player,e);if(d<bd){best=e;bd=d}
+  }
+  return best;
+}
+function contextualPrompt(){
+  if(paused)return '';
+  const p=nearestPort();if(p)return IS_MOBILE?`Tap ACTION to dock at ${p.name}`:`Press E to dock at ${p.name}`;
+  const b=nearestBoardable();if(b)return IS_MOBILE?'Tap ACTION to board the damaged ship':'Press E to board the damaged ship';
+  const t=nearestTreasure();if(t)return IS_MOBILE?'Tap ACTION to search the chest':'Press E to search the chest';
+  const f=nearestFish();if(f)return IS_MOBILE?`Tap ACTION to fish for ${FISH[f.kind].name}`:`Press F to fish for ${FISH[f.kind].name}`;
+  return '';
+}
+function positionMobileNotice(element,avoidShip=false){
+  if(!IS_MOBILE || !element)return;
+
+  const shell=document.getElementById('gameShell');
+  const hud=document.getElementById('hud');
+  const touch=document.getElementById('touchControls');
+  const shellRect=shell.getBoundingClientRect();
+  const hudRect=hud.getBoundingClientRect();
+  const touchRect=touch.getBoundingClientRect();
+
+  element.style.left='50%';
+  element.style.right='auto';
+  element.style.transform='translateX(-50%)';
+  element.style.bottom='auto';
+
+  // First choice: immediately below the stacked top HUD.
+  let top=hudRect.bottom-shellRect.top+8;
+  element.style.top=`${top}px`;
+
+  if(!avoidShip || element.style.display==='none')return;
+
+  const elementRect=element.getBoundingClientRect();
+  const canvasRect=canvas.getBoundingClientRect();
+  const c=camera();
+  const shipX=(sx(player.x,c)/canvas.width)*canvasRect.width+canvasRect.left;
+  const shipY=(sy(player.y,c)/canvas.height)*canvasRect.height+canvasRect.top;
+  const safety=48;
+
+  const overlapsShip=!(
+    elementRect.right < shipX-safety ||
+    elementRect.left > shipX+safety ||
+    elementRect.bottom < shipY-safety ||
+    elementRect.top > shipY+safety
+  );
+
+  if(overlapsShip){
+    // Second choice: directly above the touch controls.
+    const bottomCandidate=
+      touchRect.top-shellRect.top-elementRect.height-10;
+    element.style.top=`${Math.max(hudRect.bottom-shellRect.top+8,bottomCandidate)}px`;
+
+    const secondRect=element.getBoundingClientRect();
+    const stillOverlaps=!(
+      secondRect.right < shipX-safety ||
+      secondRect.left > shipX+safety ||
+      secondRect.bottom < shipY-safety ||
+      secondRect.top > shipY+safety
+    );
+
+    if(stillOverlaps){
+      // Final fallback: place a narrower notice on the side opposite the ship.
+      element.style.maxWidth='46%';
+      element.style.transform='none';
+      if(shipX < shellRect.left+shellRect.width/2){
+        element.style.left='auto';
+        element.style.right='8px';
+      }else{
+        element.style.left='8px';
+        element.style.right='auto';
+      }
+      const middleTop=clamp(
+        shipY-shellRect.top-elementRect.height/2,
+        hudRect.bottom-shellRect.top+8,
+        touchRect.top-shellRect.top-elementRect.height-10
+      );
+      element.style.top=`${middleTop}px`;
+    }else{
+      element.style.maxWidth='min(78%, 330px)';
+    }
+  }else{
+    element.style.maxWidth='min(78%, 330px)';
+  }
+}
+function startFishingGame(f){
+  const s=SHIPS[player.ship],room=s.cargo-cargoCount();
+  if(room<=0){toast('The hold is full. Sail to market.');return}
+  fishingGame={
+    school:f,pos:rnd(.05,.95),dir:rand()<.5?-1:1,
+    target:rnd(.2,.72),width:clamp(.18+(player.crew.fisher?.12:0),.18,.36),
+    last:performance.now(),running:true
+  };
+  paused=true;
+  document.getElementById('fishingOverlay').classList.add('open');
+  document.getElementById('fishGameText').textContent=`Fishing for ${FISH[f.kind].name}. Reel inside the green zone.`;
+  runFishingFrame();
+}
+function runFishingFrame(now=performance.now()){
+  if(!fishingGame||!fishingGame.running)return;
+  const dt=Math.min(.04,(now-fishingGame.last)/1000);fishingGame.last=now;
+  fishingGame.pos+=fishingGame.dir*dt*(.72+player.ship*.05);
+  if(fishingGame.pos<.02){fishingGame.pos=.02;fishingGame.dir=1}
+  if(fishingGame.pos>.98){fishingGame.pos=.98;fishingGame.dir=-1}
+  document.getElementById('fishMarker').style.left=`${fishingGame.pos*100}%`;
+  document.getElementById('fishTarget').style.left=`${fishingGame.target*100}%`;
+  document.getElementById('fishTarget').style.width=`${fishingGame.width*100}%`;
+  requestAnimationFrame(runFishingFrame);
+}
+function finishFishing(cancel=false){
+  const g=fishingGame;if(!g)return;
+  g.running=false;fishingGame=null;
+  document.getElementById('fishingOverlay').classList.remove('open');
+  paused=false;
+  if(cancel)return;
+  const center=g.target+g.width/2;
+  const error=Math.abs(g.pos-center);
+  let quality=error<g.width*.23?3:error<g.width*.5?2:error<g.width*.8?1:0;
+  if(quality===0){toast('The fish escaped.');player.fishCooldown=.5;return}
+  const room=SHIPS[player.ship].cargo-cargoCount();
+  const bonus=SHIPS[player.ship].fishBonus+(player.crew.fisher?1:0);
+  const catchSize=Math.min(room,g.school.stock,quality+bonus-1);
+  if(catchSize<=0){toast('The shoal is empty.');return}
+  player.cargo[g.school.kind]+=catchSize;g.school.stock-=catchSize;g.school.regen=16;
+  if(quality===3&&rand()<.22){
+    player.gold+=12;toast(`Perfect catch! ${catchSize} ${FISH[g.school.kind].name} and a 12g pearl.`,3);
+  }else toast(`Caught ${catchSize} ${FISH[g.school.kind].name}!`);
+  player.fishCooldown=.75; sound('fish');
+  for(let i=0;i<10;i++)particles.push({x:g.school.x+rnd(-.5,.5),y:g.school.y+rnd(-.3,.3),vx:rnd(-.4,.4),vy:rnd(-.7,-.1),life:rnd(.4,.9),kind:'splash'});
+  if(g.school.legendary&&quality===3&&!player.legendaryCatch){
+    player.legendaryCatch=true;player.skillPoints+=3;player.gold+=90;
+    toast('Legendary catch! +90 gold and +3 skill points.',5);sound('treasure');
+  }
+  updateMissionProgress('fish');
+  updateQuest();completeMission();updateHUD();
+}
+function tryFish(){
+  if(paused||player.fishCooldown>0)return;
+  const f=nearestFish();if(!f){toast('No fish are close enough. Look for ripples.');return}
+  startFishingGame(f);
+}
+function boardEnemy(e){
+  const attack=SHIPS[player.ship].cannons+1+(player.crew.gunner?2:0)+irnd(0,4);
+  const defense=Math.max(1,e.crew)+irnd(0,3);
+  if(e.surrender||attack>=defense){
+    const reward=irnd(18,45)+e.level*14;
+    player.gold+=reward;player.lifetimeGold+=reward;player.kills++;
+    const loot=['timber','salt','grain','iron'][irnd(0,3)];
+    const qty=Math.min(SHIPS[player.ship].cargo-cargoCount(),irnd(1,4));
+    player.cargo[loot]+=Math.max(0,qty);
+    e.hp=0;toast(`Boarding victory! +${reward}g and ${qty} ${GOODS[loot].name}.`,4);
+    updateMissionProgress('hunt');sound('coin');
+  }else{
+    const dmg=irnd(2,6);player.hull-=dmg;toast(`Boarding repelled! Your hull lost ${dmg}.`,3);shakeScreen();
+    if(player.hull<=0)playerSunk();
+  }
+  updateHUD();
+}
+function smartAction(){
+  if(paused)return;
+  const p=nearestPort();if(p){openMarket(p);return}
+  const b=nearestBoardable();if(b){boardEnemy(b);return}
+  const t=nearestTreasure();if(t){interact();return}
+  const f=nearestFish();if(f){tryFish();return}
+  toast('Nothing nearby to interact with.');
+}
+function interact(){
+  if(document.getElementById('market').classList.contains('open')){closeMarket();return}
+  if(paused)return;
+  const p=nearestPort();if(p){openMarket(p);return}
+  const b=nearestBoardable();if(b){boardEnemy(b);return}
+  const t=nearestTreasure();
+  if(t){
+    t.opened=true;let value=t.value+(rand()<.18?75:0);
+    player.gold+=value;player.lifetimeGold+=value;player.treasureFound++;
+    floatText(t.x,t.y-1,`+${value} gold`,'#ffd56a');sound('treasure');
+    toast(`Treasure found: ${value} gold!`);updateMissionProgress('treasure');updateQuest();updateHUD();return;
+  }
+  toast('Nothing to dock with or search here.');
+}
+function cycleAmmo(){
+  const keys=Object.keys(AMMO_TYPES),i=keys.indexOf(player.ammo);
+  player.ammo=keys[(i+1)%keys.length];toast(`${AMMO_TYPES[player.ammo].name}: ${AMMO_TYPES[player.ammo].desc}`);updateHUD();
+}
+function fireCannons(){
+  if(paused||player.fireCooldown>0)return;
+  const s=SHIPS[player.ship];if(s.cannons<=0){toast('This vessel has no cannons.');return}
+  const e=nearestEnemy(s.range);if(!e){toast('No hostile ship in cannon range.');return}
+  const dx=(e.x-player.x),dy=(e.y-player.y),d=Math.hypot(dx,dy)||1;
+  const forward=(player.dirX*dx+player.dirY*dy)/d;
+  if(Math.abs(forward)>.88){toast('Turn slightly broadside to fire.');return}
+  const reload=Math.max(.42,1.25-s.cannons*.09)*(player.crew.gunner?.78:1);
+  player.fireCooldown=reload;shots.push({x:player.x,y:player.y,tx:e.x,ty:e.y,life:.25,max:.25,hostile:false});
+  sound('shot');shakeScreen();
+  setTimeout(()=>{
+    if(!e||e.hp<=0)return;
+    let damage=irnd(1+s.cannons,3+s.cannons*2);
+    if(player.ammo==='chain'){damage=Math.max(1,Math.round(damage*.58));e.slowTimer=8}
+    if(player.ammo==='grape'){damage=Math.max(1,Math.round(damage*.3));e.crew=Math.max(0,e.crew-irnd(2,4+s.cannons))}
+    e.hp-=damage;floatText(e.x,e.y-1,`-${damage}`,'#ff8a80');sound('hit');
+    for(let i=0;i<10;i++)particles.push({x:e.x+rnd(-.4,.4),y:e.y+rnd(-.4,.4),vx:rnd(-.7,.7),vy:rnd(-.7,.7),life:rnd(.4,.9),kind:i%3?'smoke':'wood'});
+    if(e.hp>0&&e.hp<e.maxHp*.24&&rand()<.45){e.surrender=true;toast(`${e.type} ship has struck its colors! Board it with ACTION.`,4)}
+    if(e.hp<=0)sinkEnemy(e);
+    updateHUD();
+  },170);
+}
+function sinkEnemy(e){
+  const reward=irnd(15,35)+e.level*18;
+  player.gold+=reward;player.lifetimeGold+=reward;player.kills++;e.hp=0;
+  floatText(e.x,e.y-1,`Victory! +${reward} gold`,'#ffd56a');
+  toast(`${e.type[0].toUpperCase()+e.type.slice(1)} ship sunk. Salvage: ${reward}g.`,3);
+  for(let i=0;i<20;i++)particles.push({x:e.x+rnd(-.7,.7),y:e.y+rnd(-.5,.5),vx:rnd(-1,1),vy:rnd(-1,1),life:rnd(.6,1.5),kind:i%3?'wood':'smoke'});
+  if(rand()<.45)spawnTreasure(e.x+rnd(-1,1),e.y+rnd(-1,1));
+  updateMissionProgress('hunt');sound('coin');updateQuest();updateHUD();
+}
+function enemyFire(e){
+  const dmg=irnd(1+e.level,3+e.level*2);
+  shots.push({x:e.x,y:e.y,tx:player.x,ty:player.y,life:.3,max:.3,hostile:true});sound('shot');
+  setTimeout(()=>{
+    if(paused)return;
+    player.hull-=dmg;floatText(player.x,player.y-1,`-${dmg} hull`,'#ff8a80');shakeScreen();
+    for(let i=0;i<8;i++)particles.push({x:player.x+rnd(-.3,.3),y:player.y+rnd(-.3,.3),vx:rnd(-.5,.5),vy:rnd(-.5,.5),life:rnd(.3,.7),kind:'smoke'});
+    updateHUD();if(player.hull<=0)playerSunk();
+  },210);
+}
+function playerSunk(){
+  const lostGold=Math.floor(player.gold*.2);
+  const lostCargo=cargoCount();
+
+  player.gold-=lostGold;
+  for(const k in player.cargo) player.cargo[k]=0;
+
+  const p=PORTS[player.lastPort]||PORTS[0];
+  player.x=p.x+2;
+  player.y=p.y;
+  player.vx=0;
+  player.vy=0;
+  player.hull=SHIPS[player.ship].hull;
+  touchTarget=null;
+  cameraPan.x=0;
+  cameraPan.y=0;
+
+  paused=true;
+  document.getElementById('deathSummary').innerHTML =
+    `<b>You died at sea.</b><br><br>`+
+    `Cargo lost: <b>${lostCargo}</b><br>`+
+    `Gold lost: <b>${lostGold}</b>`;
+  document.getElementById('deathOverlay').classList.add('open');
+
+  revealAround(player.x,player.y,7);
+  saveGame(true);
+  updateHUD();
+}
+
+function openMarket(port){
+  touchTarget=null;
+  marketInputLockedUntil=performance.now()+650;
+  marketExpandedSections.clear();
+  marketPort=port;
+  player.lastPort=port.index;
+  player.portsFound[port.index]=true;
+  paused=true;
+  document.getElementById('market').classList.add('open');
+  if(!missionOffers[port.index]||!missionOffers[port.index].length)missionOffers[port.index]=generateMissionOffers(port.index);
+
+  // Fishing and combat-style missions may complete immediately, but delivery
+  // missions always require an explicit confirmation.
+  if(player.activeMission?.type!=='delivery')completeMission();
+
+  renderMarket();
+  updateQuest();
+  updateHUD();
+  scheduleDeliveryPrompt();
+}
+function renderMarket(){
+  const p=marketPort,s=SHIPS[player.ship],next=SHIPS.find((x,i)=>i>player.ship&&!player.ownedShips[i]);
+  const speedCost=speedUpgradeCost(),missingHull=Math.ceil(Math.max(0,s.hull-player.hull));
+  document.getElementById('marketTitle').textContent=`⚓ ${p.name} Harbor`;
+
+  const alphabeticalGoods=[...GOOD_KEYS].sort((a,b)=>GOODS[a].name.localeCompare(GOODS[b].name));
+  let tradeRows=alphabeticalGoods.map(k=>`
+    <div class="tradeRow">
+      <div><b>${GOODS[k].name}</b><br><span class="muted">In hold: ${player.cargo[k]||0}</span></div>
+      <div><b>You pay:</b> ${buyPrice(p.index,k)}g<br><b>You receive:</b> ${sellPrice(p.index,k)}g</div>
+      <div class="rowActions">
+        ${GOODS[k].kind==='trade'?`<button class="smallBtn" data-buy-good="${k}">Buy 1</button>`:''}
+        <button class="smallBtn" data-sell-good="${k}">Sell 1</button>
+      </div>
+    </div>`).join('');
+
+  let fleet=SHIPS.map((ship,i)=>`
+    <div class="fleetRow">
+      <div><b>${ship.name}</b><br><span class="muted">${ship.role}</span></div>
+      <div>${player.ownedShips[i]?'Owned':`${ship.cost}g`}</div>
+      <div class="rowActions">${player.ownedShips[i]?`<button class="smallBtn" data-switch-ship="${i}" ${i===player.ship?'disabled':''}>${i===player.ship?'Active':'Use ship'}</button>`:''}</div>
+    </div>`).join('');
+
+  let crew=Object.entries(CREW_ROLES).map(([key,c])=>`
+    <div class="crewRow">
+      <div><b>${c.name}</b><br><span class="muted">${c.desc}</span></div>
+      <div>${player.crew[key]?'Hired':`${c.cost}g`}</div>
+      <div class="rowActions"><button class="smallBtn" data-hire-crew="${key}" ${player.crew[key]?'disabled':''}>${player.crew[key]?'On crew':'Hire'}</button></div>
+    </div>`).join('');
+
+  const offers=missionOffers[p.index]||[];
+  const deliverNow=deliveryMissionCanComplete()
+    ?`<div class="rowActions"><button class="smallBtn" data-market-action="deliverMission">Deliver Mission Goods</button></div>`
+    :'';
+  let missions=player.activeMission
+    ?`<div class="listCard"><b>Active:</b> ${missionText(player.activeMission)} <b>${missionProgress(player.activeMission)}</b>${deliverNow}</div>`
+    :offers.map((m,i)=>`<div class="missionRow"><div><b>${missionText(m)}</b></div><div>${m.reward}g · +${m.rep} skill</div><div class="rowActions"><button class="smallBtn" data-accept-mission="${i}">Accept</button></div></div>`).join('');
+
+  const nextShipLabel=next?`Buy ${next.name} — ${next.cost}g`:'All ships owned';
+  const speedLabel=speedCost===null?'Speed fully upgraded':`Upgrade speed [3] — ${speedCost}g`;
+  const flag=FLAG_OPTIONS.find(f=>f.color===player.flagColor)||FLAG_OPTIONS[0];
+  const sectionOpen=key=>marketExpandedSections.has(key)?' open':'';
+
+  const figureheadButtons=Object.entries(FIGUREHEAD_OPTIONS).map(([key,item])=>{
+    const owned=player.ownedFigureheads.includes(key);
+    const selected=player.figurehead===key;
+    const label=selected
+      ?`${item.name} fitted`
+      :owned
+        ?`Fit ${item.name}`
+        :`Buy ${item.name} — ${item.cost}g`;
+    return `<button class="smallBtn" data-select-figurehead="${key}" ${selected?'disabled':''}>${label}</button>`;
+  }).join('');
+
+  document.getElementById('marketBody').innerHTML=`
+    <div class="marketSummary">
+      <div class="marketStat"><span>Your Gold</span><b>${Math.floor(player.gold)}g</b></div>
+      <div class="marketStat"><span>Cargo</span><b>${cargoCount()}/${s.cargo}</b></div>
+      <div class="marketStat"><span>Reputation</span><b>${player.reputation[p.index]||0}</b></div>
+      <div class="marketStat"><span>Weather</span><b>${currentWeather().name}</b></div>
+    </div>
+    <p><b>Market rumor:</b> ${marketRumor(p.index)}</p>
+
+    <details class="marketSection"${sectionOpen('missions')} data-market-section="missions">
+      <summary>Mission Board</summary>
+      <div class="sectionContent">
+        ${missions||'<p>No work posted.</p>'}
+        <div class="rowActions">
+          <button class="smallBtn" data-market-action="refresh">Refresh mission board — 15g</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="marketSection"${sectionOpen('trade')} data-market-section="trade">
+      <summary>Trade Market</summary>
+      <div class="sectionContent">
+        <p class="muted">Prices are from your perspective. “You pay” is the cost to buy; “You receive” is the harbor’s payout. The harbor always keeps a trading spread, so buying and immediately reselling here cannot make a profit.</p>
+        ${tradeRows}
+        <div class="rowActions">
+          <button class="smallBtn" data-market-action="sellAll">Sell all cargo [S]</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="marketSection"${sectionOpen('shipwright')} data-market-section="shipwright">
+      <summary>Shipwright & Upgrades</summary>
+      <div class="sectionContent">
+        <div class="card">
+          <p>Active: <b>${activeShipName()}</b> · Hull ${Math.ceil(player.hull)}/${s.hull} · Speed ${effectiveShipSpeed().toFixed(1)} · Cannons ${s.cannons}</p>
+          <p>${missingHull?`Repair cost: <b>${repairCost()}g</b>`:'Hull is sound.'} · Rigging ${player.speedLevel}/${SPEED_UPGRADE_COSTS.length} ${speedCost===null?'(MAX)':`— next ${speedCost}g`}</p>
+          <div class="rowActions">
+            <button class="smallBtn" data-market-action="upgrade" ${next?'':'disabled'}>${nextShipLabel}</button>
+            <button class="smallBtn" data-market-action="repair">Repair hull [2]</button>
+            <button class="smallBtn" data-market-action="speed" ${speedCost===null?'disabled':''}>${speedLabel}</button>
+          </div>
+          <div class="rowActions">
+            <button class="smallBtn" data-rename-ship="1">Rename ship</button>
+            <button class="smallBtn" data-cycle-flag="1">Flag color: ${flag.name} — change</button>
+          </div>
+          <p class="muted">The flag option changes the small colored pennant flying from your ship’s mast.</p>
+          <h4>Bow Figurehead</h4>
+          <p class="muted">${player.figurehead
+            ?FIGUREHEAD_OPTIONS[player.figurehead].desc
+            :'Choose a decorative carving for the front of your ship.'}</p>
+          <div class="rowActions">${figureheadButtons}</div>
+        </div>
+      </div>
+    </details>
+
+    <details class="marketSection"${sectionOpen('fleet')} data-market-section="fleet">
+      <summary>Your Fleet</summary>
+      <div class="sectionContent">
+        ${fleet}
+      </div>
+    </details>
+
+    <details class="marketSection"${sectionOpen('crew')} data-market-section="crew">
+      <summary>Hire Specialists</summary>
+      <div class="sectionContent">
+        ${crew}
+      </div>
+    </details>`;
+
+  document.querySelectorAll('#marketBody details[data-market-section]').forEach(section=>{
+    section.addEventListener('toggle',()=>{
+      const key=section.dataset.marketSection;
+      if(section.open)marketExpandedSections.add(key);
+      else marketExpandedSections.delete(key);
+    });
+  });
+}
+function sellAll(){
+  if(!marketPort)return;
+  let value=0;
+  GOOD_KEYS.forEach(k=>{value+=(player.cargo[k]||0)*sellPrice(marketPort.index,k);player.cargo[k]=0});
+  if(value<=0){toast('Your hold is empty.');return}
+  player.gold+=value;player.lifetimeGold+=value;player.tradeProfit+=value;
+  for(let i=0;i<14;i++)particles.push({x:player.x+rnd(-.4,.4),y:player.y+rnd(-.3,.3),vx:rnd(-.3,.3),vy:rnd(-.8,-.2),life:rnd(.5,1),kind:'coin'});
+  sound('coin');toast(`Sold all cargo for ${value} gold.`);completeMission();updateQuest();renderMarket();updateHUD();saveGame();
+}
+function buyUpgrade(){
+  const index=SHIPS.findIndex((s,i)=>i>player.ship&&!player.ownedShips[i]);
+  if(index<0){toast('Every ship has been purchased.');return}
+  const next=SHIPS[index];
+  if(player.gold<next.cost){toast(`The shipwright needs ${next.cost-player.gold} more gold.`);return}
+  player.gold-=next.cost;player.ownedShips[index]=true;player.shipHulls[player.ship]=player.hull;
+  player.ship=index;player.hull=player.shipHulls[index]||next.hull;
+  sound('upgrade');toast(`Your ${next.name} is ready!`,3);renderMarket();updateQuest();updateHUD();saveGame();
+}
+function switchShip(index){
+  index=Number(index);if(!player.ownedShips[index])return;
+  if(cargoCount()>SHIPS[index].cargo){toast(`That ship only holds ${SHIPS[index].cargo}. Sell cargo first.`);return}
+  player.shipHulls[player.ship]=player.hull;player.ship=index;player.hull=Math.min(SHIPS[index].hull,player.shipHulls[index]||SHIPS[index].hull);
+  toast(`Now sailing the ${SHIPS[index].name}.`);renderMarket();updateHUD();saveGame(true);
+}
+function buyGood(key){
+  if(!marketPort||GOODS[key].kind!=='trade')return;
+  if(cargoCount()>=SHIPS[player.ship].cargo){toast('The hold is full.');return}
+  const cost=buyPrice(marketPort.index,key);if(player.gold<cost){toast('Not enough gold.');return}
+  player.gold-=cost;player.cargo[key]++;renderMarket();updateHUD();
+}
+function sellGood(key){
+  if(!marketPort||(player.cargo[key]||0)<=0){toast(`No ${GOODS[key].name} in the hold.`);return}
+  const value=sellPrice(marketPort.index,key);player.cargo[key]--;player.gold+=value;player.lifetimeGold+=value;player.tradeProfit+=value;
+  sound('coin');completeMission();renderMarket();updateHUD();
+}
+function hireCrew(key){
+  const c=CREW_ROLES[key];if(!c||player.crew[key])return;
+  if(player.gold<c.cost){toast(`${c.name} requires ${c.cost} gold.`);return}
+  player.gold-=c.cost;player.crew[key]=1;toast(`${c.name} joined your crew!`,3);sound('upgrade');renderMarket();updateHUD();saveGame();
+}
+
+function repair(){
+  const c=repairCost();
+  if(c<=0){toast('The hull is already sound.');return;}
+  if(player.gold<c){toast(`Repairs require ${c} gold.`);return;}
+  player.gold-=c; player.hull=SHIPS[player.ship].hull;
+  sound('upgrade'); toast('Hull fully repaired.');
+  renderMarket(); updateHUD(); saveGame();
+}
+function buySpeedUpgrade(){
+  const cost=speedUpgradeCost();
+  if(cost===null){toast('Your rigging is already fully upgraded.');return;}
+  if(player.gold<cost){
+    toast(`The sailmaker needs ${cost-player.gold} more gold.`);
+    return;
+  }
+  player.gold-=cost;
+  player.speedLevel++;
+  sound('upgrade');
+  toast(`Rigging upgraded! Sailing speed is now +${speedBonusPercent()}%.`,3);
+  renderMarket();
+  updateHUD();
+  saveGame();
+}
+function closeMarket(){
+  document.getElementById('deliveryOverlay').classList.remove('open');
+  pendingDeliveryMissionId=null;
+  document.getElementById('market').classList.remove('open');
+  marketPort=null; paused=false;
+  saveGame();
+}
+function closeAll(){
+  document.querySelectorAll('.overlay').forEach(x=>x.classList.remove('open'));
+  marketPort=null;mapOpen=false;
+}
+
+function canMoveTo(x,y){
+  const t=tileAt(x,y);
+  if(t===2) return false;
+  if(t===3 && !SHIPS[player.ship].river) return false;
+  return true;
+}
+function update(dt){
+  totalTime+=dt;
+  if(messageTimer>0){
+    messageTimer-=dt;
+    if(messageTimer<=0) document.getElementById('message').classList.remove('show');
+  }
+  if(paused) return;
+
+  updateWeather(dt);
+  if(uiSettings.camera==='follow'){
+    cameraPan.x*=Math.pow(.04,dt);
+    cameraPan.y*=Math.pow(.04,dt);
+  }
+  player.fireCooldown=Math.max(0,player.fireCooldown-dt);
+  player.fishCooldown=Math.max(0,player.fishCooldown-dt);
+
+  if(player.showTapHint && IS_MOBILE){
+    const movedFromStart=Math.hypot(player.x-45,player.y-47)>1.2;
+    if(movedFromStart || totalTime>12){
+      player.showTapHint=false;
+      updateTapHint();
+      saveGame(true);
+    }
+  }
+
+  player.bob+=dt*4;
+
+  let ax=0,ay=0;
+  if(keys.ArrowLeft||keys.KeyA) ax--;
+  if(keys.ArrowRight||keys.KeyD) ax++;
+  if(keys.ArrowUp||keys.KeyW) ay--;
+  if(keys.ArrowDown||keys.KeyS) ay++;
+
+  const stickUsed = Math.abs(virtualStick.ax)>.12 || Math.abs(virtualStick.ay)>.12;
+  if(stickUsed){
+    touchTarget=null;
+    ax += virtualStick.ax;
+    ay += virtualStick.ay;
+  }else if(touchTarget){
+    const dx=touchTarget.x-player.x;
+    const dy=touchTarget.y-player.y;
+    const d=Math.hypot(dx,dy);
+    if(d<.3){
+      touchTarget=null;
+      player.vx*=.35;
+      player.vy*=.35;
+    }else{
+      ax += dx/d;
+      ay += dy/d;
+    }
+  }
+  if(ax||ay){
+    const l=Math.hypot(ax,ay);ax/=l;ay/=l;
+    player.dirX=ax;player.dirY=ay;
+  }
+  const t=tileAt(player.x,player.y);
+  let terrain=t===3?.72:t===1?.88:1;
+  const weatherNow=currentWeather();
+  let weatherFactor=weatherNow.speed;
+  if(weather.type==='tailwind'&&ax>0)weatherFactor*=1.12;
+  if(weather.type==='headwind'&&ax<0)weatherFactor*=.82;
+  const riverCurrent=t===3?(ax>0?1.08:.92):1;
+  const speed=effectiveShipSpeed()*terrain*weatherFactor*riverCurrent;
+  const handling=SHIPS[player.ship].turn*(1+ttSkillLevel('sail_turn')*.12);
+  player.vx += ax*speed*dt*3.2*handling;
+  player.vy += ay*speed*dt*3.2*handling;
+  const drag=Math.pow(.0008,dt);
+  player.vx*=drag;player.vy*=drag;
+  const max=speed;
+  const v=Math.hypot(player.vx,player.vy);
+  if(v>max){player.vx=player.vx/v*max;player.vy=player.vy/v*max;}
+  const nx=player.x+player.vx*dt, ny=player.y+player.vy*dt;
+  if(canMoveTo(nx,player.y)) player.x=nx; else player.vx*=-.25;
+  if(canMoveTo(player.x,ny)) player.y=ny; else player.vy*=-.25;
+  player.x=clamp(player.x,.5,WORLD_W-.5);
+  player.y=clamp(player.y,.5,WORLD_H-.5);
+  const revealRadius=(player.ship>=3?9:7)+(player.crew.navigator?3:0);
+  revealAround(player.x,player.y,Math.max(3,Math.round(revealRadius*currentWeather().visibility)));
+  wakeTimer-=dt;
+  if(Math.hypot(player.vx,player.vy)>.5&&wakeTimer<=0){
+    wakeTimer=.12;
+    particles.push({x:player.x-player.dirX*.5,y:player.y-player.dirY*.5,vx:-player.dirX*.15+rnd(-.08,.08),vy:-player.dirY*.15+rnd(-.08,.08),life:.75,kind:'wake'});
+  }
+  for(const dsc of DISCOVERIES){
+    if(!player.discoveries.includes(dsc.id)&&Math.hypot(player.x-dsc.x,player.y-dsc.y)<2.3){
+      player.discoveries.push(dsc.id);player.gold+=dsc.reward;
+      toast(`Discovered ${dsc.name}! +${dsc.reward} gold`,4);sound('treasure');
+      updateMissionProgress('explore',dsc.id);checkAchievements();
+    }
+  }
+
+  // Discover harbors by sailing nearby.
+  PORTS.forEach((p,i)=>{
+    if(!player.portsFound[i] && dist(player,p)<5){
+      player.portsFound[i]=true;
+      toast(`New harbor charted: ${p.name}!`,3);
+      updateQuest(); updateHUD();
+    }
+  });
+
+  // Fish regenerate.
+  for(const f of fishSchools){
+    f.phase+=dt*2;
+    if(f.stock<f.maxStock){
+      f.regen-=dt;
+      if(f.regen<=0){f.stock++;f.regen=rnd(7,14);}
+    }
+  }
+
+  // Enemies use different behavior profiles.
+  for(const e of enemies){
+    if(e.hp<=0)continue;
+    e.cooldown-=dt;e.think-=dt;e.bob+=dt*3;e.slowTimer=Math.max(0,(e.slowTimer||0)-dt);
+    const d=dist(player,e),stealth=SHIPS[player.ship].stealth||0;
+    e.aggro=!e.surrender&&d<((e.type==='boss'?15:9.5)-stealth*5);
+    if(e.type==='smuggler'&&d<7)e.aggro=false;
+    if(e.think<=0){
+      e.think=rnd(.8,2.2);
+      if(e.surrender){e.dir=Math.atan2(e.y-player.y,e.x-player.x)}
+      else if(e.type==='smuggler'&&d<8)e.dir=Math.atan2(e.y-player.y,e.x-player.x)+rnd(-.2,.2);
+      else if(e.aggro)e.dir=Math.atan2(player.y-e.y,player.x-e.x)+(d<4?Math.PI+rnd(-.5,.5):rnd(-.35,.35));
+      else e.dir+=rnd(-1.1,1.1);
+    }
+    const typeSpeed=e.type==='smuggler'?1.2:e.type==='navy'?.92:1;
+    const esp=(.7+e.level*.18)*typeSpeed*(e.slowTimer>0?.48:1);
+    e.vx+=(Math.cos(e.dir)*esp-e.vx)*dt*.8;e.vy+=(Math.sin(e.dir)*esp-e.vy)*dt*.8;
+    const ex=e.x+e.vx*dt,ey=e.y+e.vy*dt;
+    if(tileAt(ex,ey)!==2&&tileAt(ex,ey)!==3){e.x=ex;e.y=ey}else{e.dir+=Math.PI*.7;e.vx*=-.4;e.vy*=-.4}
+    if(e.aggro&&d<5.4+e.level*.35&&e.cooldown<=0){
+      e.cooldown=Math.max(1.2,2.7-e.level*.25);enemyFire(e);
+    }
+  }
+
+  // Cull dead enemies and keep world populated.
+  spawnTimer-=dt;
+  if(spawnTimer<=0){
+    spawnTimer=8;
+    enemies=enemies.filter(e=>e.hp>0);
+    treasures=treasures.filter(t=>!t.opened);
+    while(enemies.length<13) spawnEnemy();
+    while(treasures.length<14) spawnTreasure();
+  }
+
+  for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}
+  particles=particles.filter(p=>p.life>0);
+  for(const s of shots)s.life-=dt;
+  shots=shots.filter(s=>s.life>0);
+  for(const f of floatingText){f.y-=dt*.55;f.life-=dt;}
+  floatingText=floatingText.filter(f=>f.life>0);
+
+  autosaveTimer+=dt;
+  if(autosaveTimer>8){autosaveTimer=0;saveGame(true);}
+
+  const prompt=document.getElementById('prompt');
+  const ptxt=contextualPrompt();
+  prompt.textContent=ptxt;
+  const hidePromptForToast = IS_MOBILE && messageTimer>0;
+  prompt.style.display=(ptxt && !hidePromptForToast)?'block':'none';
+
+  if(IS_MOBILE){
+    positionMobileNotice(document.getElementById('message'),false);
+    if(prompt.style.display!=='none')positionMobileNotice(prompt,true);
+  }
+}
+
+function camera(){
+  const mobileOffsetX=IS_MOBILE?3.2:0;
+  const mobileOffsetY=IS_MOBILE?1.8:0;
+  const padX=IS_MOBILE?4:1.5;
+  const padY=IS_MOBILE?3:1.5;
+  const centerX=player.x+cameraPan.x+mobileOffsetX;
+  const centerY=player.y+cameraPan.y+mobileOffsetY;
+  return {
+    x:clamp(centerX-VIEW_W/2,-padX,Math.max(-padX,WORLD_W-VIEW_W+padX)),
+    y:clamp(centerY-VIEW_H/2,-padY,Math.max(-padY,WORLD_H-VIEW_H+padY))
+  };
+}
+function sx(x,c){return Math.floor((x-c.x)*TILE)}
+function sy(y,c){return Math.floor((y-c.y)*TILE)}
+
+function drawPixelShip(x,y,level,enemy=false,dirX=1,dirY=0,bob=0){
+  ctx.save();
+  ctx.translate(Math.round(x),Math.round(y+Math.sin(bob)*1.2));
+  const scale=[.86,1,1.18,1.36,1.58][Math.min(4,level)]||1;
+
+  // Keep the ship from appearing upside down:
+  // when sailing left, mirror the sprite horizontally instead of rotating it
+  // all the way through 180 degrees.
+  if(dirX < 0){
+    const ang=Math.atan2(-dirY,-dirX);
+    ctx.rotate(ang);
+    ctx.scale(-scale,scale);
+  }else{
+    const ang=Math.atan2(dirY,dirX);
+    ctx.rotate(ang);
+    ctx.scale(scale,scale);
+  }
+  // shadow
+  ctx.fillStyle='#0a2634aa';ctx.fillRect(-10,5,20,4);
+  // hull
+  ctx.fillStyle=enemy?'#6f2524':'#5f3b22';
+  ctx.fillRect(-10,-3,20,7);
+  ctx.fillRect(-7,4,14,3);
+  ctx.fillStyle=enemy?'#b34a3d':'#b1783e';
+  ctx.fillRect(-8,-5,15,3);
+  if(level===0){
+    ctx.fillStyle='#d1a15a';ctx.fillRect(-13,-1,26,2);
+    ctx.fillRect(-1,-8,2,14);
+  }else{
+    // mast and sail
+    ctx.fillStyle='#3b291a';ctx.fillRect(-1,-14,2,17);
+    ctx.fillStyle=enemy?'#b83e37':'#e7d6a5';
+    ctx.beginPath();ctx.moveTo(1,-13);ctx.lineTo(1,-3);ctx.lineTo(9,-4);ctx.closePath();ctx.fill();
+    ctx.fillStyle=enemy?'#4f1717':'#71502f';ctx.fillRect(-8,-7,3,4);
+    if(level>=2){ctx.fillRect(5,-8,3,5);}
+    if(level>=3){
+      ctx.fillStyle=enemy?'#d9c1a5':'#f1e3bd';
+      ctx.beginPath();ctx.moveTo(-2,-12);ctx.lineTo(-2,-4);ctx.lineTo(-9,-5);ctx.closePath();ctx.fill();
+    }
+    // cannon ports
+    ctx.fillStyle='#191919';
+    for(let i=0;i<Math.min(4,level+1);i++) ctx.fillRect(-7+i*4,0,2,2);
+    if(!enemy&&level>=2&&cargoCount()>0){
+      ctx.fillStyle='#9d6735';
+      const crates=Math.min(3,Math.ceil(cargoCount()/Math.max(1,SHIPS[player.ship].cargo/3)));
+      for(let i=0;i<crates;i++){
+        ctx.fillRect(-6+i*5,-5,4,4);
+        ctx.fillStyle='#d0a05d';ctx.fillRect(-5+i*5,-4,2,1);ctx.fillStyle='#9d6735';
+      }
+    }
+    if(!enemy){
+      ctx.fillStyle=player.flagColor||'#d84a43';
+      ctx.fillRect(-1,-15,7,3);
+      if(player.figurehead==='mermaid'){
+        ctx.fillStyle='#e6b94f';
+        ctx.fillRect(9,-6,3,5);
+        ctx.fillRect(11,-8,2,2);
+        ctx.fillRect(12,-4,2,2);
+        ctx.fillRect(12,-1,3,1);
+      }else if(player.figurehead==='cross'){
+        ctx.fillStyle='#f2df9b';
+        ctx.fillRect(11,-8,2,7);
+        ctx.fillRect(9,-6,6,2);
+      }else if(player.figurehead==='shark'){
+        ctx.fillStyle='#7fa7b5';
+        ctx.fillRect(9,-6,5,4);
+        ctx.fillRect(13,-5,3,2);
+        ctx.fillStyle='#d7eef2';
+        ctx.fillRect(13,-3,2,1);
+        ctx.fillStyle='#263943';
+        ctx.fillRect(12,-6,1,1);
+      }
+    }
+  }
+  ctx.restore();
+}
+function drawPort(p,c){
+  const x=sx(p.x,c),y=sy(p.y,c);
+  ctx.fillStyle='#4b2f1d';ctx.fillRect(x-11,y-5,22,10);
+  ctx.fillStyle='#b97736';ctx.fillRect(x-9,y-9,7,5);ctx.fillRect(x+1,y-13,8,9);
+  ctx.fillStyle='#e7c65b';ctx.fillRect(x+4,y-10,2,2);
+  ctx.fillStyle='#49301e';ctx.fillRect(x-13,y+4,26,3);
+  ctx.fillStyle='#f7df83';ctx.font=(IS_MOBILE?'12px monospace':'10px monospace');ctx.textAlign='center';
+  ctx.fillText(p.name,x,y-16);
+}
+function drawFish(f,c){
+  const x=sx(f.x,c),y=sy(f.y,c);
+  const a=f.phase;
+  ctx.strokeStyle=FISH[f.kind].color;ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(x-4,y,4+Math.sin(a),Math.PI*.15,Math.PI*.85);ctx.stroke();
+  ctx.beginPath();ctx.arc(x+5,y+3,3+Math.sin(a+2),Math.PI*1.15,Math.PI*1.85);ctx.stroke();
+  ctx.fillStyle=FISH[f.kind].color;ctx.fillRect(x+Math.round(Math.sin(a)*5)-1,y-2,3,2);
+}
+function drawTreasure(t,c){
+  const x=sx(t.x,c),y=sy(t.y,c)+Math.sin(totalTime*2+t.phase)*2;
+  ctx.fillStyle='#4b2a17';ctx.fillRect(x-5,y-2,11,7);
+  ctx.fillStyle='#c8862f';ctx.fillRect(x-5,y-4,11,4);ctx.fillRect(x,y-4,2,9);
+  ctx.fillStyle='#ffe36a';ctx.fillRect(x,y,2,2);
+}
+function drawTile(tx,ty,screenX,screenY,t){
+  const wave=Math.floor((Math.sin(totalTime*1.4+tx*.8+ty*.35)+1)*1.5);
+  if(t===0){
+    ctx.fillStyle='#1c5876';ctx.fillRect(screenX,screenY,TILE,TILE);
+    ctx.fillStyle='#2d7392';ctx.fillRect(screenX+((tx*7+ty*3)%11),screenY+3+wave,5,1);
+    if((tx+ty)%5===0){ctx.fillStyle='#18475f';ctx.fillRect(screenX+2,screenY+12-wave,7,1);}
+  }else if(t===1){
+    ctx.fillStyle='#2f7993';ctx.fillRect(screenX,screenY,TILE,TILE);
+    ctx.fillStyle='#63a7aa';ctx.fillRect(screenX+((tx*5)%9),screenY+4+wave,6,1);
+  }else if(t===3){
+    ctx.fillStyle='#357f8e';ctx.fillRect(screenX,screenY,TILE,TILE);
+    ctx.fillStyle='#79b2a4';ctx.fillRect(screenX+3,screenY+5+wave,8,1);
+    ctx.fillStyle='#236372';ctx.fillRect(screenX+10,screenY+12-wave,4,1);
+  }else{
+    // coast edge based on neighboring water
+    ctx.fillStyle='#7b9b4e';ctx.fillRect(screenX,screenY,TILE,TILE);
+    ctx.fillStyle='#5d7d3c';
+    if((tx*13+ty*7)%9<3)ctx.fillRect(screenX+3,screenY+4,3,3);
+    if((tx+ty)%11===0){ctx.fillStyle='#324d2b';ctx.fillRect(screenX+10,screenY+3,3,8);ctx.fillRect(screenX+7,screenY+2,8,4);}
+    const waterN=ty>0&&world[idx(tx,ty-1)]!==2;
+    const waterS=ty<WORLD_H-1&&world[idx(tx,ty+1)]!==2;
+    const waterW=tx>0&&world[idx(tx-1,ty)]!==2;
+    const waterE=tx<WORLD_W-1&&world[idx(tx+1,ty)]!==2;
+    ctx.fillStyle='#c5a969';
+    if(waterN)ctx.fillRect(screenX,screenY,TILE,3);
+    if(waterS)ctx.fillRect(screenX,screenY+13,TILE,3);
+    if(waterW)ctx.fillRect(screenX,screenY,3,TILE);
+    if(waterE)ctx.fillRect(screenX+13,screenY,3,TILE);
+  }
+}
+function render(){
+  const c=camera();
+  ctx.clearRect(0,0,W,H);
+  const x0=Math.floor(c.x),y0=Math.floor(c.y);
+  const offX=-Math.floor((c.x-x0)*TILE),offY=-Math.floor((c.y-y0)*TILE);
+  for(let y=0;y<=VIEW_H+1;y++){
+    for(let x=0;x<=VIEW_W+1;x++){
+      const tx=x0+x,ty=y0+y;
+      if(tx<0||ty<0||tx>=WORLD_W||ty>=WORLD_H) continue;
+      drawTile(tx,ty,offX+x*TILE,offY+y*TILE,world[idx(tx,ty)]);
+    }
+  }
+
+  for(const p of PORTS){
+    if(p.x>c.x-2&&p.x<c.x+VIEW_W+2&&p.y>c.y-2&&p.y<c.y+VIEW_H+2) drawPort(p,c);
+  }
+  for(const f of fishSchools){
+    if(f.stock>0&&f.x>c.x-2&&f.x<c.x+VIEW_W+2&&f.y>c.y-2&&f.y<c.y+VIEW_H+2) drawFish(f,c);
+  }
+  for(const dsc of DISCOVERIES){
+    if(dsc.x>c.x-2&&dsc.x<c.x+VIEW_W+2&&dsc.y>c.y-2&&dsc.y<c.y+VIEW_H+2){
+      const dx=sx(dsc.x,c),dy=sy(dsc.y,c);
+      ctx.fillStyle=player.discoveries.includes(dsc.id)?'#ffd65e':'#b7e5d4';
+      ctx.fillRect(dx-3,dy-3,7,7);
+      if(player.discoveries.includes(dsc.id)){
+        ctx.font=(IS_MOBILE?'12px monospace':'10px monospace');
+        ctx.textAlign='center';
+        ctx.fillText(dsc.name,dx,dy-8);
+      }
+    }
+  }
+  for(const t of treasures){
+    if(!t.opened&&t.x>c.x-2&&t.x<c.x+VIEW_W+2&&t.y>c.y-2&&t.y<c.y+VIEW_H+2) drawTreasure(t,c);
+  }
+  for(const e of enemies){
+    if(e.hp<=0)continue;
+    if(e.x>c.x-2&&e.x<c.x+VIEW_W+2&&e.y>c.y-2&&e.y<c.y+VIEW_H+2){
+      drawPixelShip(sx(e.x,c),sy(e.y,c),e.level+1,true,e.vx||1,e.vy,e.bob);
+      if(e.aggro){
+        const x=sx(e.x,c)-12,y=sy(e.y,c)-22;
+        ctx.fillStyle='#28120f';ctx.fillRect(x,y,24,4);
+        ctx.fillStyle='#d34b42';ctx.fillRect(x+1,y+1,22*(e.hp/e.maxHp),2);
+      }
+    }
+  }
+
+  for(const s of shots){
+    const p=1-s.life/s.max;
+    const x=s.x+(s.tx-s.x)*p,y=s.y+(s.ty-s.y)*p;
+    ctx.fillStyle=s.hostile?'#ff735d':'#ffd66b';
+    ctx.fillRect(sx(x,c)-2,sy(y,c)-2,4,4);
+    ctx.fillStyle='#ffffff';ctx.fillRect(sx(x,c)-1,sy(y,c)-1,2,2);
+  }
+  for(const p of particles){
+    const x=sx(p.x,c),y=sy(p.y,c);
+    if(p.kind==='splash'){ctx.fillStyle='#bceaf0';ctx.fillRect(x,y,2,4);}
+    else if(p.kind==='wake'){ctx.fillStyle='rgba(210,245,250,.7)';ctx.fillRect(x-3,y,7,2);}
+    else if(p.kind==='coin'){ctx.fillStyle='#ffd65e';ctx.fillRect(x,y,3,3);}
+    else if(p.kind==='smoke'){ctx.fillStyle=p.life>.5?'#5f5147':'#322d2a';ctx.fillRect(x,y,4,4);}
+    else{ctx.fillStyle='#7f4a28';ctx.fillRect(x,y,4,2);}
+  }
+
+  if(IS_MOBILE){
+    ctx.save();
+    const px=sx(player.x,c), py=sy(player.y,c);
+    ctx.translate(px,py);
+    ctx.scale(1.45,1.45);
+    drawPixelShip(0,0,player.ship,false,player.dirX,player.dirY,player.bob);
+    ctx.restore();
+  }else{
+    drawPixelShip(sx(player.x,c),sy(player.y,c),player.ship,false,player.dirX,player.dirY,player.bob);
+  }
+
+  if(touchTarget && IS_MOBILE){
+    const tx=sx(touchTarget.x,c), ty=sy(touchTarget.y,c);
+    const pulse=6+Math.sin(totalTime*6)*2;
+    ctx.strokeStyle='#ffe17a';
+    ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.arc(tx,ty,pulse,0,Math.PI*2);
+    ctx.stroke();
+    ctx.fillStyle='#ffe17a';
+    ctx.fillRect(tx-2,ty-2,4,4);
+  }
+
+  for(const f of floatingText){
+    ctx.globalAlpha=clamp(f.life*1.5,0,1);
+    ctx.fillStyle='#000';ctx.font='bold 12px monospace';ctx.textAlign='center';
+    ctx.fillText(f.text,sx(f.x,c)+1,sy(f.y,c)+1);
+    ctx.fillStyle=f.color;ctx.fillText(f.text,sx(f.x,c),sy(f.y,c));
+    ctx.globalAlpha=1;
+  }
+
+  // Night tint cycles gently.
+  const day=(Math.sin(totalTime/75)+1)/2;
+  if(day<.22){
+    ctx.fillStyle=`rgba(8,16,38,${(.22-day)*1.25})`;ctx.fillRect(0,0,W,H);
+  }
+
+  // Fog of war around unexplored screen tiles.
+  for(let y=0;y<=VIEW_H+1;y++){
+    for(let x=0;x<=VIEW_W+1;x++){
+      const tx=x0+x,ty=y0+y;
+      if(tx<0||ty<0||tx>=WORLD_W||ty>=WORLD_H) continue;
+      if(!explored[idx(tx,ty)]){
+        ctx.fillStyle='rgba(5,9,13,.93)';
+        ctx.fillRect(offX+x*TILE,offY+y*TILE,TILE,TILE);
+      }
+    }
+  }
+
+  if(weather.type==='fog'){
+    ctx.fillStyle='rgba(210,225,225,.22)';ctx.fillRect(0,0,W,H);
+  }else if(weather.type==='storm'){
+    ctx.fillStyle='rgba(18,26,50,.25)';ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(190,220,255,.45)';ctx.lineWidth=2;
+    for(let i=0;i<22;i++){
+      const rx=(i*83+Math.floor(totalTime*180))%W,ry=(i*137+Math.floor(totalTime*260))%H;
+      ctx.beginPath();ctx.moveTo(rx,ry);ctx.lineTo(rx-8,ry+20);ctx.stroke();
+    }
+  }
+  drawObjectiveIndicator(c);
+
+  // Wind pennant.
+  ctx.fillStyle='rgba(12,18,23,.78)';ctx.fillRect(W-75,H-38,65,27);
+  ctx.fillStyle='#e8d39f';ctx.font='10px monospace';ctx.textAlign='left';ctx.fillText('WIND →',W-67,H-21);
+  ctx.fillStyle='#d8b34d';ctx.fillRect(W-27,H-27,12,2);
+  ctx.beginPath();ctx.moveTo(W-15,H-30);ctx.lineTo(W-9,H-26);ctx.lineTo(W-15,H-22);ctx.fill();
+}
+function missionTargetPoint(){
+  const m=player.activeMission;
+  if(m?.type==='delivery')return PORTS[m.targetPort];
+  if(m?.type==='explore')return DISCOVERIES.find(d=>d.id===m.discovery);
+  const port=PORTS.map((p,i)=>({...p,index:i,d:dist(player,p)})).sort((a,b)=>a.d-b.d)[0];
+  return port;
+}
+function drawObjectiveIndicator(c){
+  const target=missionTargetPoint();if(!target)return;
+  const x=sx(target.x,c),y=sy(target.y,c),margin=35;
+  if(x>=margin&&x<=W-margin&&y>=margin&&y<=H-margin)return;
+  const cx=W/2,cy=H/2,ang=Math.atan2(y-cy,x-cx);
+  const radius=Math.min(W,H)*.42;
+  const ix=clamp(cx+Math.cos(ang)*radius,margin,W-margin);
+  const iy=clamp(cy+Math.sin(ang)*radius,margin,H-margin);
+  ctx.save();ctx.translate(ix,iy);ctx.rotate(ang);
+  ctx.fillStyle='#ffe17a';ctx.beginPath();ctx.moveTo(10,0);ctx.lineTo(-7,-6);ctx.lineTo(-7,6);ctx.closePath();ctx.fill();ctx.restore();
+}
+function getMapViewport(){
+  if(IS_MOBILE){
+    const viewW=46;
+    const viewH=Math.round(viewW*(mapCanvas.height/mapCanvas.width));
+    return {viewW,viewH};
+  }
+  return {viewW:WORLD_W,viewH:WORLD_H};
+}
+function centerMapOnPlayer(){
+  const vp=getMapViewport();
+  mapView.viewW=vp.viewW;
+  mapView.viewH=vp.viewH;
+  mapView.minX=clamp(player.x-vp.viewW/2,0,Math.max(0,WORLD_W-vp.viewW));
+  mapView.minY=clamp(player.y-vp.viewH/2,0,Math.max(0,WORLD_H-vp.viewH));
+}
+
+function renderMap(){
+  mctx.fillStyle='#071822';
+  mctx.fillRect(0,0,mapCanvas.width,mapCanvas.height);
+
+  const vp=getMapViewport();
+  let viewW=vp.viewW,viewH=vp.viewH;
+
+  if(mapView.viewW!==viewW || mapView.viewH!==viewH){
+    mapView.viewW=viewW;
+    mapView.viewH=viewH;
+    mapView.minX=clamp(mapView.minX,0,Math.max(0,WORLD_W-viewW));
+    mapView.minY=clamp(mapView.minY,0,Math.max(0,WORLD_H-viewH));
+  }
+
+  let minX=clamp(mapView.minX,0,Math.max(0,WORLD_W-viewW));
+  let minY=clamp(mapView.minY,0,Math.max(0,WORLD_H-viewH));
+
+  const scaleX=mapCanvas.width/viewW;
+  const scaleY=mapCanvas.height/viewH;
+  const maxX=Math.min(WORLD_W,Math.ceil(minX+viewW));
+  const maxY=Math.min(WORLD_H,Math.ceil(minY+viewH));
+
+  for(let y=Math.floor(minY);y<maxY;y++){
+    for(let x=Math.floor(minX);x<maxX;x++){
+      if(!explored[idx(x,y)]) continue;
+      const t=world[idx(x,y)];
+      mctx.fillStyle=t===2?'#73914a':t===3?'#4c9ca6':t===1?'#347d91':'#184e6b';
+      mctx.fillRect(
+        Math.floor((x-minX)*scaleX),
+        Math.floor((y-minY)*scaleY),
+        Math.ceil(scaleX)+1,
+        Math.ceil(scaleY)+1
+      );
+    }
+  }
+
+  PORTS.forEach((p,i)=>{
+    if(!player.portsFound[i]) return;
+    if(p.x<minX || p.x>minX+viewW || p.y<minY || p.y>minY+viewH) return;
+    const px=(p.x-minX)*scaleX;
+    const py=(p.y-minY)*scaleY;
+    mctx.fillStyle='#ffd65e';
+    mctx.fillRect(px-5,py-5,10,10);
+    mctx.fillStyle='#f8e6aa';
+    mctx.font=(IS_MOBILE?'bold 18px monospace':'12px monospace');
+    mctx.fillText(p.name,px+8,py-8);
+  });
+
+  for(const e of enemies){
+    if(e.hp<=0) continue;
+    if(e.x<minX || e.x>minX+viewW || e.y<minY || e.y>minY+viewH) continue;
+    if(!explored[idx(Math.floor(e.x),Math.floor(e.y))]) continue;
+    const ex=(e.x-minX)*scaleX;
+    const ey=(e.y-minY)*scaleY;
+    mctx.fillStyle='#d84a43';
+    mctx.fillRect(ex-4,ey-4,9,9);
+  }
+
+  for(const dsc of DISCOVERIES){
+    if(!player.discoveries.includes(dsc.id))continue;
+    if(dsc.x<minX||dsc.x>minX+viewW||dsc.y<minY||dsc.y>minY+viewH)continue;
+    mctx.fillStyle='#77e0c4';mctx.fillRect((dsc.x-minX)*scaleX-3,(dsc.y-minY)*scaleY-3,7,7);
+  }
+  for(const marker of player.mapMarkers){
+    if(marker.x<minX||marker.x>minX+viewW||marker.y<minY||marker.y>minY+viewH)continue;
+    mctx.strokeStyle='#ff8ad8';mctx.lineWidth=3;
+    const mx=(marker.x-minX)*scaleX,my=(marker.y-minY)*scaleY;
+    mctx.beginPath();mctx.arc(mx,my,7,0,Math.PI*2);mctx.stroke();
+  }
+
+  const px=(player.x-minX)*scaleX;
+  const py=(player.y-minY)*scaleY;
+  mctx.fillStyle='#fff';
+  mctx.fillRect(px-6,py-6,12,12);
+  mctx.strokeStyle='#111';
+  mctx.lineWidth=2;
+  mctx.strokeRect(px-7,py-7,14,14);
+}
+function renderInventory(){
+  const s=SHIPS[player.ship];
+  document.getElementById('inventorySummary').innerHTML=`<p><b>${s.name}</b> · ${cargoCount()}/${s.cargo} spaces used.</p>`;
+  document.getElementById('inventoryGrid').innerHTML=GOOD_KEYS.map(k=>`<div class="inventoryItem"><b>${GOODS[k].name}</b><br>${player.cargo[k]||0}</div>`).join('');
+}
+function renderJournal(){
+  const m=player.activeMission;
+  document.getElementById('journalMissions').innerHTML=m
+    ?`<div class="listCard"><h3>Active Mission</h3><p>${missionText(m)}</p><p>Progress: <b>${missionProgress(m)}</b> · Reward ${m.reward}g</p><button id="abandonMissionBtn">Abandon mission</button></div>`
+    :'<p>No active mission. Visit a harbor mission board.</p>';
+  const completed=player.missionHistory.slice(-8).reverse().map(x=>`<div class="listCard">${x.text} — ${x.reward}g${x.skillPoints?` · +${x.skillPoints} SP`:''}</div>`).join('');
+  document.getElementById('journalMissions').innerHTML+=`<h3>Completed Jobs</h3>${completed||'<p>None yet.</p>'}`;
+  document.getElementById('journalDiscoveries').innerHTML=DISCOVERIES.map(d=>player.discoveries.includes(d.id)
+    ?`<div class="listCard"><b>${d.name}</b><p>${d.desc}</p></div>`
+    :`<div class="listCard muted">Undiscovered landmark</div>`).join('');
+  document.getElementById('journalCrew').innerHTML=
+    `<div class="listCard"><h3>Captain Skill Points</h3><b>${player.skillPoints}</b></div>`+
+    `<h3>Crew</h3>`+Object.entries(CREW_ROLES).map(([k,c])=>`<div class="listCard"><b>${c.name}</b>: ${player.crew[k]?'Hired':'Vacant'}<br>${c.desc}</div>`).join('')+
+    `<h3>Harbor Reputation</h3>`+PORTS.map((p,i)=>`<div class="listCard">${p.name}: <b>${player.reputation[i]||0}</b></div>`).join('');
+  const names={first_catch:'First Catch',merchant:'Merchant of the Tides',pirate_hunter:'Pirate Hunter',explorer:'Coastwise Explorer',galleon:'Royal Command',swift:'Full Sail'};
+  document.getElementById('journalAchievements').innerHTML=Object.entries(names).map(([id,n])=>`<div class="listCard ${player.achievements.includes(id)?'':'muted'}">${player.achievements.includes(id)?'✓':'□'} ${n}</div>`).join('');
+  const abandon=document.getElementById('abandonMissionBtn');if(abandon)abandon.onclick=abandonMission;
+}
+function shakeScreen(){
+  const shell=document.getElementById('gameShell');shell.classList.remove('shake');void shell.offsetWidth;shell.classList.add('shake');
+}
+function setMapButtonLabel(label){
+  const btn=document.querySelector('[data-tap="KeyM"]');
+  if(btn) btn.textContent=label;
+}
+function openMap(){
+  if(document.getElementById('market').classList.contains('open'))return;
+  touchTarget=null;
+  mapOpen=true;
+  paused=true;
+  centerMapOnPlayer();
+  renderMap();
+  document.getElementById('mapOverlay').classList.add('open');
+  setMapButtonLabel('BACK');
+}
+function closeMap(){
+  mapOpen=false;
+  mapDrag.active=false;
+  mapDrag.pointerId=null;
+  document.getElementById('mapOverlay').classList.remove('open');
+  paused=false;
+  setMapButtonLabel('MAP');
+}
+
+function keyDown(e){
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  if(e.repeat && ['KeyF','KeyE','Space','KeyM'].includes(e.code)) return;
+  keys[e.code]=true;
+  if(document.getElementById('intro').classList.contains('open')) return;
+  if(document.getElementById('deliveryOverlay').classList.contains('open')){
+    if(e.code==='Enter'){
+      document.getElementById('confirmDeliveryBtn').click();
+    }else if(e.code==='Escape'){
+      document.getElementById('cancelDeliveryBtn').click();
+    }
+    return;
+  }
+  if(document.getElementById('rewardOverlay').classList.contains('open')){
+    if(e.code==='Enter'||e.code==='Escape')document.getElementById('rewardContinueBtn').click();
+    return;
+  }
+  if(document.getElementById('fishingOverlay').classList.contains('open')){
+    if(e.code==='Space'||e.code==='Enter')finishFishing(false);
+    else if(e.code==='Escape')finishFishing(true);
+    return;
+  }
+  if(document.getElementById('journalOverlay').classList.contains('open')){
+    if(e.code==='Escape'){document.getElementById('journalOverlay').classList.remove('open');paused=false}
+    return;
+  }
+  if(document.getElementById('inventoryOverlay').classList.contains('open')){
+    if(e.code==='Escape'){document.getElementById('inventoryOverlay').classList.remove('open');paused=false}
+    return;
+  }
+  if(document.getElementById('deathOverlay').classList.contains('open')){
+    if(e.code==='Escape' || e.code==='Enter'){
+      document.getElementById('deathOverlay').classList.remove('open');
+      paused=false;
+    }
+    return;
+  }
+  if(document.getElementById('help').classList.contains('open')){
+    if(e.code==='Escape') {document.getElementById('help').classList.remove('open');paused=false;}
+    return;
+  }
+  if(document.getElementById('settings').classList.contains('open')){
+    if(e.code==='Escape') {document.getElementById('settings').classList.remove('open');paused=false;}
+    return;
+  }
+  if(mapOpen){
+    if(e.code==='KeyM'||e.code==='Escape') closeMap();
+    return;
+  }
+  if(document.getElementById('market').classList.contains('open')){
+    if(e.code==='KeyS')sellAll();
+    else if(e.code==='Digit1')buyUpgrade();
+    else if(e.code==='Digit2')repair();
+    else if(e.code==='Digit3')buySpeedUpgrade();
+    else if(e.code==='KeyE'||e.code==='Escape')closeMarket();
+    return;
+  }
+  if(e.code==='KeyF')tryFish();
+  else if(e.code==='KeyE')smartAction();
+  else if(e.code==='Space')fireCannons();
+  else if(e.code==='KeyQ')cycleAmmo();
+  else if(e.code==='KeyJ'){paused=true;renderJournal();document.getElementById('journalOverlay').classList.add('open')}
+  else if(e.code==='KeyI'){paused=true;renderInventory();document.getElementById('inventoryOverlay').classList.add('open')}
+  else if(e.code==='KeyM')openMap();
+}
+function keyUp(e){keys[e.code]=false}
+window.addEventListener('keydown',keyDown,{passive:false});
+window.addEventListener('keyup',keyUp);
+
+const joystickBase = document.getElementById('joystickBase');
+const joystickKnob = document.getElementById('joystickKnob');
+
+function resetVirtualStick(){
+  virtualStick.active=false;
+  virtualStick.ax=0;
+  virtualStick.ay=0;
+  virtualStick.pointerId=null;
+  if(joystickKnob) joystickKnob.style.transform='translate(0px,0px)';
+}
+function updateVirtualStickFromPointer(e){
+  if(!joystickBase || !joystickKnob) return;
+  const rect=joystickBase.getBoundingClientRect();
+  const cx=rect.left + rect.width/2;
+  const cy=rect.top + rect.height/2;
+  let dx=e.clientX-cx;
+  let dy=e.clientY-cy;
+  const max=rect.width*0.28;
+  const len=Math.hypot(dx,dy) || 1;
+  if(len>max){
+    dx = dx/len*max;
+    dy = dy/len*max;
+  }
+  virtualStick.ax = clamp(dx/max,-1,1);
+  virtualStick.ay = clamp(dy/max,-1,1);
+  joystickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+function sailToScreenPoint(clientX,clientY){
+  const rect=canvas.getBoundingClientRect();
+  const px=(clientX-rect.left)*(canvas.width/rect.width);
+  const py=(clientY-rect.top)*(canvas.height/rect.height);
+  const c=camera();
+  const wx=c.x+px/TILE;
+  const wy=c.y+py/TILE;
+  if(canMoveTo(wx,wy)){
+    touchTarget={x:wx,y:wy};
+    if(navigator.vibrate) navigator.vibrate(8);
+  }else{
+    toast('That point is on land.');
+  }
+}
+function currentPinchDistance(){
+  const pts=[...canvasPointers.values()];
+  if(pts.length<2) return 0;
+  return Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+}
+function currentPinchCentroid(){
+  const pts=[...canvasPointers.values()];
+  if(pts.length<2) return null;
+  return {
+    x:(pts[0].x+pts[1].x)/2,
+    y:(pts[0].y+pts[1].y)/2
+  };
+}
+function beginTwoFingerGesture(){
+  const center=currentPinchCentroid();
+  pinchStart={
+    distance:currentPinchDistance()||1,
+    zoom:zoomLevel,
+    tile:TILE,
+    centerX:center?center.x:0,
+    centerY:center?center.y:0,
+    panX:cameraPan.x,
+    panY:cameraPan.y,
+    mode:'pending'
+  };
+}
+canvas.addEventListener('pointerdown', e=>{
+  if(!IS_MOBILE || paused || mapOpen) return;
+  if(e.pointerType==='mouse'){
+    if(e.button!==0) return;
+    e.preventDefault();
+    sailToScreenPoint(e.clientX,e.clientY);
+    return;
+  }
+  e.preventDefault();
+  canvasPointers.set(e.pointerId,{
+    x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY
+  });
+  if(canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+  if(canvasPointers.size===2){
+    gestureHadPinch=true;
+    touchTarget=null;
+    beginTwoFingerGesture();
+  }
+});
+canvas.addEventListener('pointermove', e=>{
+  if(!IS_MOBILE || !canvasPointers.has(e.pointerId)) return;
+  e.preventDefault();
+  const p=canvasPointers.get(e.pointerId);
+  p.x=e.clientX;p.y=e.clientY;
+  if(canvasPointers.size>=2){
+    if(!pinchStart){
+      gestureHadPinch=true;
+      beginTwoFingerGesture();
+    }
+
+    const d=currentPinchDistance();
+    const center=currentPinchCentroid();
+    if(!center || d<=0) return;
+
+    const centerDx=center.x-pinchStart.centerX;
+    const centerDy=center.y-pinchStart.centerY;
+    const panDistance=Math.hypot(centerDx,centerDy);
+    const zoomChange=Math.abs(d/pinchStart.distance-1);
+
+    // Lock each two-finger gesture to one action. Moving both fingers
+    // together pans; changing their separation zooms.
+    if(pinchStart.mode==='pending'){
+      const PAN_THRESHOLD=10;
+      const ZOOM_THRESHOLD=.055;
+
+      if(zoomChange>=ZOOM_THRESHOLD && zoomChange*180>panDistance){
+        pinchStart.mode='zoom';
+      }else if(panDistance>=PAN_THRESHOLD){
+        pinchStart.mode='pan';
+      }
+    }
+
+    if(pinchStart.mode==='zoom'){
+      setZoom(pinchStart.zoom*(d/pinchStart.distance));
+    }else if(pinchStart.mode==='pan'){
+      uiSettings.camera='free';
+      const rect=canvas.getBoundingClientRect();
+      const internalPerCssX=canvas.width/rect.width;
+      const internalPerCssY=canvas.height/rect.height;
+
+      // Dragging the fingers right moves the visible world right,
+      // so the camera center moves left by the equivalent world distance.
+      cameraPan.x=clamp(
+        pinchStart.panX-centerDx*internalPerCssX/pinchStart.tile,
+        -WORLD_W,
+        WORLD_W
+      );
+      cameraPan.y=clamp(
+        pinchStart.panY-centerDy*internalPerCssY/pinchStart.tile,
+        -WORLD_H,
+        WORLD_H
+      );
+    }
+  }
+});
+function endCanvasPointer(e){
+  const p=canvasPointers.get(e.pointerId);
+  const wasOnlyPointer=canvasPointers.size===1;
+  const moved=p?Math.hypot(e.clientX-p.startX,e.clientY-p.startY):999;
+  canvasPointers.delete(e.pointerId);
+  if(wasOnlyPointer && !gestureHadPinch && moved<14 && !paused && !mapOpen){
+    sailToScreenPoint(e.clientX,e.clientY);
+  }
+  if(canvasPointers.size<2) pinchStart=null;
+  if(canvasPointers.size===0) gestureHadPinch=false;
+}
+canvas.addEventListener('pointerup',endCanvasPointer);
+canvas.addEventListener('pointercancel',endCanvasPointer);
+canvas.addEventListener('lostpointercapture',e=>{
+  canvasPointers.delete(e.pointerId);
+  if(canvasPointers.size<2) pinchStart=null;
+  if(canvasPointers.size===0) gestureHadPinch=false;
+});
+
+if(joystickBase){
+  joystickBase.addEventListener('pointerdown', e=>{
+    e.preventDefault();
+    virtualStick.active=true;
+    virtualStick.pointerId=e.pointerId;
+    joystickBase.setPointerCapture(e.pointerId);
+    updateVirtualStickFromPointer(e);
+  });
+  joystickBase.addEventListener('pointermove', e=>{
+    if(!virtualStick.active) return;
+    if(virtualStick.pointerId!==null && e.pointerId!==virtualStick.pointerId) return;
+    e.preventDefault();
+    updateVirtualStickFromPointer(e);
+  });
+  const endStick = e=>{
+    if(virtualStick.pointerId!==null && e.pointerId!==virtualStick.pointerId) return;
+    e.preventDefault();
+    resetVirtualStick();
+  };
+  joystickBase.addEventListener('pointerup', endStick);
+  joystickBase.addEventListener('pointercancel', endStick);
+  joystickBase.addEventListener('lostpointercapture', resetVirtualStick);
+}
+
+function marketInputIsLocked(){
+  return performance.now()<marketInputLockedUntil;
+}
+function runMarketAction(action){
+  if(marketInputIsLocked()) return;
+  action();
+}
+
+document.querySelectorAll('[data-tap]').forEach(btn=>{
+  btn.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    btn.setPointerCapture?.(e.pointerId);
+  });
+  btn.addEventListener('pointerup',e=>{
+    e.preventDefault();
+    e.stopPropagation();
+    const code=btn.dataset.tap;
+    if(navigator.vibrate) navigator.vibrate(12);
+    if(code==='Action')smartAction();
+    else if(code==='Ammo')cycleAmmo();
+    else if(code==='Space')fireCannons();
+    else if(code==='KeyM'){
+      if(mapOpen)closeMap();else openMap();
+    }
+  });
+  btn.addEventListener('pointercancel',e=>e.preventDefault());
+});
+
+const marketOverlay=document.getElementById('market');
+['pointerup','click'].forEach(type=>{
+  marketOverlay.addEventListener(type,e=>{
+    if(!marketInputIsLocked())return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  },true);
+});
+
+document.getElementById('marketBody').addEventListener('click',e=>{
+  if(marketInputIsLocked()){
+    e.preventDefault();
+    e.stopPropagation();
+    return;
+  }
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.marketAction){
+    if(b.dataset.marketAction==='sellAll')sellAll();
+    if(b.dataset.marketAction==='upgrade')buyUpgrade();
+    if(b.dataset.marketAction==='repair')repair();
+    if(b.dataset.marketAction==='speed')buySpeedUpgrade();
+    if(b.dataset.marketAction==='refresh'){
+      if(!marketPort)return;
+      const cost=15;
+      if(player.gold<cost){toast('Refreshing the board costs 15 gold.');return}
+      player.gold-=cost;
+      missionOffers[marketPort.index]=generateMissionOffers(marketPort.index);
+      renderMarket();updateHUD();
+    }
+    if(b.dataset.marketAction==='deliverMission')promptDeliveryMission();
+  }
+  if(b.dataset.buyGood)buyGood(b.dataset.buyGood);
+  if(b.dataset.sellGood)sellGood(b.dataset.sellGood);
+  if(b.dataset.switchShip!==undefined)switchShip(b.dataset.switchShip);
+  if(b.dataset.hireCrew)hireCrew(b.dataset.hireCrew);
+  if(b.dataset.acceptMission!==undefined)acceptMission(marketPort.index,Number(b.dataset.acceptMission));
+  if(b.dataset.renameShip){
+    const name=prompt('Name this ship:',activeShipName());
+    if(name&&name.trim()){player.customShipNames[player.ship]=name.trim().slice(0,24);renderMarket();updateHUD();saveGame(true)}
+  }
+  if(b.dataset.cycleFlag){
+    const i=FLAG_OPTIONS.findIndex(f=>f.color===player.flagColor);
+    const nextFlag=FLAG_OPTIONS[(i+1+FLAG_OPTIONS.length)%FLAG_OPTIONS.length];
+    player.flagColor=nextFlag.color;
+    toast(`${nextFlag.name} pennant fitted to the mast.`);
+    renderMarket();saveGame(true);
+  }
+  if(b.dataset.selectFigurehead){
+    const key=b.dataset.selectFigurehead;
+    const item=FIGUREHEAD_OPTIONS[key];
+    if(!item)return;
+
+    if(!player.ownedFigureheads.includes(key)){
+      if(player.gold<item.cost){
+        toast(`${item.name} figurehead costs ${item.cost} gold.`);
+        return;
+      }
+      player.gold-=item.cost;
+      player.ownedFigureheads.push(key);
+      sound('upgrade');
+    }
+
+    player.figurehead=key;
+    toast(`${item.name} figurehead fitted to the bow.`);
+    renderMarket();updateHUD();saveGame(true);
+  }
+});
+document.getElementById('confirmDeliveryBtn').onclick=()=>{
+  const m=player.activeMission;
+  if(!m || m.id!==pendingDeliveryMissionId || !deliveryMissionCanComplete(m)){
+    document.getElementById('deliveryOverlay').classList.remove('open');
+    pendingDeliveryMissionId=null;
+    toast('The delivery is no longer available.');
+    return;
+  }
+  document.getElementById('deliveryOverlay').classList.remove('open');
+  pendingDeliveryMissionId=null;
+  completeMission(true);
+  if(document.getElementById('market').classList.contains('open'))renderMarket();
+};
+document.getElementById('cancelDeliveryBtn').onclick=()=>{
+  document.getElementById('deliveryOverlay').classList.remove('open');
+  pendingDeliveryMissionId=null;
+  toast('The goods remain in your cargo hold.');
+};
+document.getElementById('rewardContinueBtn').onclick=()=>{
+  rewardAnimationId++;
+  document.getElementById('rewardOverlay').classList.remove('open');
+  paused=document.getElementById('market').classList.contains('open')?true:rewardReturnPaused;
+  if(document.getElementById('market').classList.contains('open'))renderMarket();
+  updateHUD();
+};
+
+document.getElementById('reelBtn').onclick=()=>finishFishing(false);
+document.getElementById('cancelFishBtn').onclick=()=>finishFishing(true);
+document.getElementById('journalBtn').onclick=()=>{
+  paused=true;renderJournal();document.getElementById('journalOverlay').classList.add('open');
+};
+document.getElementById('closeJournal').onclick=()=>{document.getElementById('journalOverlay').classList.remove('open');paused=false};
+document.querySelectorAll('[data-journal-tab]').forEach(btn=>btn.onclick=()=>{
+  document.querySelectorAll('.journalPage').forEach(p=>p.classList.remove('active'));
+  document.getElementById('journal'+btn.dataset.journalTab[0].toUpperCase()+btn.dataset.journalTab.slice(1)).classList.add('active');
+});
+document.getElementById('cargoPanel').onclick=()=>{
+  paused=true;renderInventory();document.getElementById('inventoryOverlay').classList.add('open');
+};
+document.getElementById('closeInventory').onclick=()=>{document.getElementById('inventoryOverlay').classList.remove('open');paused=false};
+document.getElementById('markMapBtn').onclick=()=>{
+  player.mapMarkers=[{x:player.x,y:player.y,label:`Marker ${player.mapMarkers.length+1}`}];
+  renderMap();toast('Map marker placed at your ship.');saveGame(true);
+};
+document.getElementById('startBtn').onclick=()=>{
+  document.getElementById('intro').classList.remove('open');paused=false;
+  audioCtx && audioCtx.resume();
+  toast('Paddle east of Reedmouth and look for fish ripples.',3);
+};
+document.getElementById('newBtn').onclick=eraseSave;
+const leaveBtn=document.getElementById('leaveBtn');
+if(leaveBtn) leaveBtn.onclick=()=>runMarketAction(closeMarket);
+document.getElementById('saveBtn').onclick=()=>saveGame(false);
+document.getElementById('zoomInBtn').onclick=()=>setZoom(zoomLevel+.15,true);
+document.getElementById('zoomOutBtn').onclick=()=>setZoom(zoomLevel-.15,true);
+document.getElementById('recenterBtn').onclick=()=>{
+  cameraPan.x=0;
+  cameraPan.y=0;
+  uiSettings.camera='follow';
+  saveUISettings();
+  applyUISettings();
+  if(mapOpen){
+    centerMapOnPlayer();
+    renderMap();
+  }
+  toast('Camera centered and following your ship.');
+};
+
+function applyUISettings(){
+  const shell=document.getElementById('gameShell');
+  shell.classList.remove('text-small','text-large','controls-small','controls-large');
+  if(uiSettings.text==='small') shell.classList.add('text-small');
+  if(uiSettings.text==='large') shell.classList.add('text-large');
+  if(uiSettings.controls==='small') shell.classList.add('controls-small');
+  if(uiSettings.controls==='large') shell.classList.add('controls-large');
+  document.querySelectorAll('.sizeChoice').forEach(btn=>{
+    btn.classList.toggle('active',uiSettings[btn.dataset.setting]===btn.dataset.size);
+  });
+}
+function saveUISettings(){
+  try{localStorage.setItem(UI_SETTINGS_KEY,JSON.stringify(uiSettings));}catch(e){}
+}
+function loadUISettings(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(UI_SETTINGS_KEY)||'null');
+    if(saved && ['small','normal','large'].includes(saved.text)) uiSettings.text=saved.text;
+    if(saved && ['small','normal','large'].includes(saved.controls)) uiSettings.controls=saved.controls;
+    if(saved && ['follow','free'].includes(saved.camera)) uiSettings.camera=saved.camera;
+  }catch(e){}
+  applyUISettings();
+}
+document.getElementById('settingsBtn').onclick=()=>{
+  paused=true;
+  applyUISettings();
+  document.getElementById('settings').classList.add('open');
+};
+document.getElementById('closeSettings').onclick=()=>{
+  document.getElementById('settings').classList.remove('open');
+  paused=false;
+};
+document.querySelectorAll('.sizeChoice').forEach(btn=>{
+  btn.onclick=()=>{
+    uiSettings[btn.dataset.setting]=btn.dataset.size;
+    applyUISettings();
+    saveUISettings();
+  };
+});
+document.getElementById('helpBtn').onclick=()=>{paused=true;document.getElementById('help').classList.add('open')};
+document.getElementById('fullscreenBtn').onclick=async()=>{
+  try{
+    if(!document.fullscreenElement){
+      await document.getElementById('gameShell').requestFullscreen({navigationUI:'hide'});
+      toast('Fullscreen enabled.');
+    }else{
+      await document.exitFullscreen();
+    }
+  }catch(e){
+    toast('Fullscreen is not available in this browser.');
+  }
+};
+document.getElementById('closeHelp').onclick=()=>{document.getElementById('help').classList.remove('open');paused=false};
+document.getElementById('deathContinueBtn').onclick=()=>{
+  document.getElementById('deathOverlay').classList.remove('open');
+  paused=false;
+  toast('You awaken safely at the harbor.',2.5);
+};
+document.getElementById('resetBtn').onclick=eraseSave;
+document.getElementById('closeMap').onclick=closeMap;
+mapCanvas.addEventListener('pointerdown',e=>{
+  if(!mapOpen) return;
+  e.preventDefault();
+  mapDrag.active=true;
+  mapDrag.pointerId=e.pointerId;
+  mapDrag.startX=e.clientX;
+  mapDrag.startY=e.clientY;
+  mapDrag.startMinX=mapView.minX;
+  mapDrag.startMinY=mapView.minY;
+  mapCanvas.setPointerCapture?.(e.pointerId);
+});
+mapCanvas.addEventListener('pointermove',e=>{
+  if(!mapOpen || !mapDrag.active || e.pointerId!==mapDrag.pointerId) return;
+  e.preventDefault();
+  const rect=mapCanvas.getBoundingClientRect();
+  const dx=e.clientX-mapDrag.startX;
+  const dy=e.clientY-mapDrag.startY;
+  const worldPerPxX=mapView.viewW/rect.width;
+  const worldPerPxY=mapView.viewH/rect.height;
+  mapView.minX=clamp(
+    mapDrag.startMinX-dx*worldPerPxX,
+    0,
+    Math.max(0,WORLD_W-mapView.viewW)
+  );
+  mapView.minY=clamp(
+    mapDrag.startMinY-dy*worldPerPxY,
+    0,
+    Math.max(0,WORLD_H-mapView.viewH)
+  );
+  renderMap();
+});
+function endMapDrag(e){
+  if(e.pointerId!==mapDrag.pointerId) return;
+  mapDrag.active=false;
+  mapDrag.pointerId=null;
+}
+mapCanvas.addEventListener('pointerup',endMapDrag);
+mapCanvas.addEventListener('pointercancel',endMapDrag);
+document.getElementById('mapOverlay').addEventListener('pointerdown', (e)=>{
+  if(e.target.id==='mapOverlay') closeMap();
+});
+window.addEventListener('popstate', ()=>{
+  if(mapOpen)closeMap();
+  else if(document.getElementById('journalOverlay').classList.contains('open')){document.getElementById('journalOverlay').classList.remove('open');paused=false}
+  else if(document.getElementById('inventoryOverlay').classList.contains('open')){document.getElementById('inventoryOverlay').classList.remove('open');paused=false}
+  else if(document.getElementById('help').classList.contains('open')){
+    document.getElementById('help').classList.remove('open');
+    paused=false;
+  }else if(document.getElementById('market').classList.contains('open')){
+    closeMarket();
+  }
+});
+document.getElementById('muteBtn').onclick=()=>{
+  muted=!muted;
+  document.getElementById('muteBtn').textContent=muted?'×':'♪';
+  toast(muted?'Sound muted.':'Sound on.');
+};
+
+window.addEventListener('blur',()=>{keys={}});
+window.addEventListener('beforeunload',()=>{try{saveGame(true)}catch(e){}});
+
+
+/* ========================================================================
+   TIDE & TIMBER — GRAND EXPANSION PATCH
+   Adds progression, economy, missions, story, combat targeting, world
+   events, tutorial, map controls, save management and performance modes.
+   Cannon fire intentionally has NO movement-speed penalty.
+   ======================================================================== */
+
+const TT_SKILLS={
+  sailing:[
+    {id:'sail_speed',name:'Fuller Sails',max:3,desc:'+4% sailing speed per rank.'},
+    {id:'sail_turn',name:'Helmsmanship',max:3,desc:'+12% acceleration and turning per rank.'},
+    {id:'storm_guard',name:'Stormwise',max:3,desc:'Reduces storm and reef damage.'}
+  ],
+  trading:[
+    {id:'trade_buy',name:'Hard Bargain',max:3,desc:'Buy goods 4% cheaper per rank.'},
+    {id:'trade_sell',name:'Silver Tongue',max:3,desc:'Sell goods 5% higher per rank.'},
+    {id:'mission_pay',name:'Guild Contacts',max:3,desc:'Mission gold rewards rise 10% per rank.'}
+  ],
+  fishing:[
+    {id:'fish_zone',name:'Steady Hands',max:3,desc:'Widens the fishing success zone.'},
+    {id:'fish_yield',name:'Net Mastery',max:3,desc:'Chance for extra fish on a successful catch.'},
+    {id:'shoal_regen',name:'Sustainable Waters',max:3,desc:'Nearby shoals recover faster.'}
+  ],
+  combat:[
+    {id:'reload',name:'Drilled Gunners',max:3,desc:'Port and starboard cannons reload faster.'},
+    {id:'cannon_damage',name:'Powder Mastery',max:3,desc:'Cannons deal 12% more damage per rank.'},
+    {id:'salvage',name:'Prize Crew',max:3,desc:'More gold and cargo from victories.'}
+  ]
+};
+const TT_NPCS=[
+  {port:0,id:'mara',name:'Mara Reed',icon:'🐟',role:'Fishmonger',text:'Reedmouth survives by the river. Bring us unusual catches and I will introduce you to the coastward guild.'},
+  {port:1,id:'sir_alden',name:'Sir Alden Vale',icon:'⚔',role:'Royal Officer',text:'Pirates test the crown’s patience. A capable captain can earn letters of marque—and powerful enemies.'},
+  {port:2,id:'brother_corin',name:'Brother Corin',icon:'✚',role:'Monastic Healer',text:'Medicine and mercy travel poorly by road. The sea may be dangerous, but delay is deadlier.'},
+  {port:3,id:'vexa',name:'Vexa Blackwake',icon:'☠',role:'Smuggler',text:'Every customs wall has a tide beneath it. Sometimes the profitable route is the one nobody admits exists.'}
+];
+const TT_REGIONS=[
+  {id:'reedlands',name:'The Reedlands',x1:0,y1:0,x2:50,y2:62},
+  {id:'crownsea',name:'The Crown Sea',x1:45,y1:18,x2:92,y2:78},
+  {id:'eastmarch',name:'Eastmarch Coast',x1:83,y1:20,x2:128,y2:72},
+  {id:'southreach',name:'The Southreach',x1:35,y1:68,x2:110,y2:96}
+];
+const TT_HAZARDS=[
+  {id:'crown_reef',name:'Crown Reef',x:76,y:61,r:3.1,type:'reef'},
+  {id:'needle_rocks',name:'Needle Rocks',x:57,y:33,r:2.4,type:'reef'},
+  {id:'black_shoal',name:'Black Shoal',x:96,y:58,r:3,type:'shoal'}
+];
+const TT_STORY=[
+  {stage:0,title:'A Canoe and a Promise',npc:'Mara Reed',text:'Prove you can feed Reedmouth: catch and sell fish, then accept work from the guild.'},
+  {stage:1,title:'Letters on the Tide',npc:'Sir Alden Vale',text:'Reach another harbor and acquire a vessel fit to defend the coast.'},
+  {stage:2,title:'The Blackwake Compact',npc:'Vexa Blackwake',text:'Complete three contracts and decide whether the crown or the smugglers deserve your loyalty.'},
+  {stage:3,title:'The Ghost Admiral',npc:'Brother Corin',text:'Find five landmarks and defeat the Ghost Admiral’s flagship.'},
+  {stage:4,title:'Master of Tide and Timber',npc:'The Realm',text:'Command the Royal Galleon and chart every named place.'}
+];
+const TT_MISSION_NAMES=['Red Jack','The Salt Widow','Captain Thorn','Grey Gull','The Eel','Black Rook'];
+let ttNeutralBoats=[];
+let ttSelectedEnemyId=null;
+let ttCombatTapPointer=null;
+let ttHazardTimer=0;
+let ttUpkeepTimer=0;
+let ttRegionId=null;
+let ttRegionTimer=0;
+let ttTutorialTimer=0;
+let ttMapPointers=new Map();
+let ttMapPinch=null;
+let ttMapMarkerMode=false;
+let ttLastMapTap=0;
+let ttHudIdle=0;
+let ttCreakTimer=0;
+let ttLastInputTime=performance.now();
+
+function ttSkillLevel(id){return Number(player.skills?.[id]||0)}
+function ttSkillCost(id){
+  const level=ttSkillLevel(id);
+  return level+1;
+}
+function ttBuySkill(id){
+  let node=null;
+  Object.values(TT_SKILLS).flat().forEach(n=>{if(n.id===id)node=n});
+  if(!node)return;
+  const level=ttSkillLevel(id);
+  if(level>=node.max){toast('That skill is already mastered.');return}
+  const cost=ttSkillCost(id);
+  if(player.skillPoints<cost){toast(`You need ${cost} skill points.`);return}
+  player.skillPoints-=cost;
+  player.skills[id]=level+1;
+  sound('upgrade');
+  toast(`${node.name} increased to rank ${level+1}.`,3);
+  renderJournal();updateHUD();saveGame(true);
+}
+function ttMissionReward(base){
+  return Math.round(base*(1+ttSkillLevel('mission_pay')*.10));
+}
+function ttAmmoTotal(){return Object.values(player.ammoStock||{}).reduce((a,b)=>a+b,0)}
+function ttCurrentRegion(){
+  return TT_REGIONS.find(r=>player.x>=r.x1&&player.x<=r.x2&&player.y>=r.y1&&player.y<=r.y2)||TT_REGIONS[1];
+}
+function ttShowRegion(name){
+  const b=document.getElementById('regionBanner');
+  b.textContent=name;b.classList.add('show');ttRegionTimer=2.4;
+}
+function ttSpawnNeutralBoats(){
+  ttNeutralBoats=[];
+  for(let i=0;i<9;i++){
+    const p=randomWater((x,y,t)=>t!==3);
+    ttNeutralBoats.push({x:p.x,y:p.y,dir:rnd(0,Math.PI*2),speed:rnd(.25,.55),kind:i%3===0?'fisher':'merchant',bob:rnd(0,6.28),think:rnd(1,4)});
+  }
+}
+function ttSpawnLegendaryShoal(){
+  if(player.legendaryShoalSpawned||player.discoveries.length<2)return;
+  fishSchools.push({x:64,y:53,kind:'tuna',stock:24,maxStock:24,phase:0,regen:0,legendary:true});
+  player.legendaryShoalSpawned=true;
+  toast('Sailors report a giant silver tuna shoal in the Crown Sea!',5);
+  saveGame(true);
+}
+function ttSpawnBoss(){
+  if(player.bossSpawned||player.bossDefeated||player.discoveries.length<5)return;
+  const p=randomWater((x,y,t)=>t===0&&x>65);
+  const boss={x:p.x,y:p.y,vx:0,vy:0,dir:0,level:4,type:'boss',name:'Ghost Admiral Morcant',
+    hp:78,maxHp:78,crew:28,maxCrew:28,cooldown:1,think:1,aggro:false,bob:0,slowTimer:0,surrender:false,id:`boss_${Date.now()}`};
+  enemies.push(boss);player.bossSpawned=true;
+  toast('A spectral flagship has been sighted in the Crown Sea!',5);
+  saveGame(true);
+}
+function ttNamedTarget(){
+  return enemies.find(e=>e.id===ttSelectedEnemyId&&e.hp>0)||null;
+}
+function ttSelectEnemy(e){
+  if(e&&!e.id)e.id=`enemy_${Date.now()}_${Math.floor(rand()*99999)}`;
+  ttSelectedEnemyId=e?.id||null;
+  updateHUD();
+  if(e)toast(`Target selected: ${e.name||e.type+' ship'}.`);
+}
+function ttSideForTarget(e){
+  const dx=e.x-player.x,dy=e.y-player.y;
+  const cross=player.dirX*dy-player.dirY*dx;
+  return cross<0?'starboard':'port';
+}
+function ttReloadForSide(side){
+  return side==='port'?player.reloadPort:player.reloadStarboard;
+}
+function ttSetReload(side,value){
+  if(side==='port')player.reloadPort=value;else player.reloadStarboard=value;
+}
+function ttMissionDeadlineText(m){
+  if(!m?.deadline)return '';
+  const left=Math.max(0,Math.ceil(m.deadline-totalTime));
+  return ` · ${left}s left`;
+}
+function ttAddMarketPressure(port,key,delta){
+  player.marketPressure[port] ||= {};
+  player.marketPressure[port][key]=clamp((player.marketPressure[port][key]||0)+delta,-.3,.45);
+}
+function ttPressure(port,key){return player.marketPressure?.[port]?.[key]||0}
+function ttHarborFee(){
+  return Math.max(0,Math.round((player.ship*3+ttCrewCount()*2)*(1-(player.reputation[player.lastPort]||0)*.01)));
+}
+function ttCrewCount(){return Object.values(player.crew||{}).filter(Boolean).length}
+function ttCampaignTalk(npcId){
+  const npc=TT_NPCS.find(n=>n.id===npcId);if(!npc)return;
+  player.talkedNPCs ||= [];
+  if(!player.talkedNPCs.includes(npcId))player.talkedNPCs.push(npcId);
+  const chapter=TT_STORY[Math.min(player.campaignStage,TT_STORY.length-1)];
+  toast(`${npc.name}: “${npc.text}”`,6);
+  if(player.campaignStage===0&&npc.port===0)player.campaignStage=1;
+  else if(player.campaignStage===1&&player.ship>=1&&player.portsFound.filter(Boolean).length>=2)player.campaignStage=2;
+  else if(player.campaignStage===2&&player.missionHistory.length>=3)player.campaignStage=3;
+  saveGame(true);renderMarket();renderJournal();
+}
+function ttCheckCampaign(){
+  if(player.campaignStage<2&&player.ship>=1&&player.portsFound.filter(Boolean).length>=2)player.campaignStage=2;
+  if(player.campaignStage<3&&player.missionHistory.length>=3)player.campaignStage=3;
+  if(player.campaignStage<4&&player.bossDefeated)player.campaignStage=4;
+}
+function ttRenderTargetPanel(){
+  const panel=document.getElementById('targetPanel'),e=ttNamedTarget();
+  if(!e){panel.classList.remove('visible');panel.innerHTML='';return}
+  const hp=Math.max(0,e.hp/e.maxHp*100),crew=Math.max(0,e.crew/e.maxCrew*100);
+  const d=dist(player,e).toFixed(1),side=ttSideForTarget(e);
+  panel.innerHTML=`<b>${e.name||e.type.toUpperCase()}</b><br>${d} leagues · ${side}<div class="targetBars">
+    <span>Hull <span class="progressBar"><i style="width:${hp}%"></i></span></span>
+    <span>Crew <span class="progressBar targetCrew"><i style="width:${crew}%"></i></span></span>
+  </div>`;
+  panel.classList.add('visible');
+
+  // On mobile, keep the target panel visible without covering the player's ship.
+  if(IS_MOBILE)positionMobileNotice(panel,true);
+}
+function ttRenderSkills(){
+  const points=player.skillPoints;
+  const html=Object.entries(TT_SKILLS).map(([branch,nodes])=>`
+    <div class="skillBranch">
+      <h3>${branch[0].toUpperCase()+branch.slice(1)}</h3>
+      ${nodes.map(n=>{
+        const level=ttSkillLevel(n.id),dots='●'.repeat(level)+'○'.repeat(n.max-level),cost=ttSkillCost(n.id);
+        return `<div class="skillNode"><b>${n.name}</b><div class="skillDots">${dots}</div><div>${n.desc}</div>
+        <button data-buy-skill="${n.id}" ${level>=n.max?'disabled':''}>${level>=n.max?'Mastered':`Spend ${cost} SP`}</button></div>`;
+      }).join('')}
+    </div>`).join('');
+  document.getElementById('journalSkills').innerHTML=`<div class="listCard"><b>Available Skill Points: ${points}</b></div><div class="skillTreeGrid">${html}</div>`;
+}
+function ttRenderStory(){
+  const current=TT_STORY[Math.min(player.campaignStage,TT_STORY.length-1)];
+  document.getElementById('journalStory').innerHTML=`
+    <div class="listCard campaignCard"><span class="storyPortrait">⚓</span><h3>${current.title}</h3><p>${current.text}</p></div>
+    <h3>People of the Coast</h3>
+    ${TT_NPCS.map(n=>`<div class="listCard"><b>${n.icon} ${n.name}</b> — ${n.role}<br>${player.talkedNPCs?.includes(n.id)?n.text:'Meet this person at '+PORTS[n.port].name+'.'}</div>`).join('')}
+    <h3>Campaign Progress</h3>
+    ${TT_STORY.map((s,i)=>`<div class="listCard ${i<=player.campaignStage?'':'muted'}">${i<=player.campaignStage?'✓':'□'} ${s.title}</div>`).join('')}
+    <h3>Rare Encounters</h3>
+    <div class="listCard">${player.legendaryCatch?'✓':'□'} Silver Leviathan Tuna</div>
+    <div class="listCard">${player.bossDefeated?'✓':'□'} Ghost Admiral Morcant</div>`;
+}
+function ttTutorialText(){
+  const steps=[
+    ['Move your canoe','Drag the joystick or tap open water.'],
+    ['Catch a fish','Sail to ripples and tap ACTION.'],
+    ['Visit Reedmouth','Dock and sell your catch.'],
+    ['Take a mission','Open the Mission Board at a harbor.'],
+    ['Open your chart','Tap MAP and drag or pinch it.'],
+    ['Prepare for combat','Select an enemy, turn broadside, and fire.']
+  ];
+  return steps[player.tutorialStep]||null;
+}
+function ttUpdateTutorial(){
+  const panel=document.getElementById('tutorialPanel');
+  if(!IS_MOBILE||player.tutorialComplete){panel.classList.remove('visible');return}
+  let advanced=false;
+  if(player.tutorialStep===0&&Math.hypot(player.x-45,player.y-47)>1.5)advanced=true;
+  if(player.tutorialStep===1&&GOOD_KEYS.slice(0,3).some(k=>player.cargo[k]>0))advanced=true;
+  if(player.tutorialStep===2&&player.lifetimeGold>5)advanced=true;
+  if(player.tutorialStep===3&&(player.activeMission||player.missionHistory.length))advanced=true;
+  if(player.tutorialStep===4&&player.mapOpenedOnce)advanced=true;
+  if(player.tutorialStep===5&&(player.kills>0||player.ship<1))advanced=player.kills>0;
+  if(advanced){player.tutorialStep++;saveGame(true)}
+  if(player.tutorialStep>=6){player.tutorialComplete=true;panel.classList.remove('visible');saveGame(true);return}
+  const step=ttTutorialText();
+  if(step){
+    panel.innerHTML=`<b>Tutorial ${player.tutorialStep+1}/6: ${step[0]}</b><br>${step[1]}`;
+    panel.classList.add('visible');
+    positionMobileNotice(panel,true);
+  }
+}
+function ttUpdateHUDIdle(dt){
+  if(uiSettings.hudMode!=='auto')return;
+  ttHudIdle+=dt;
+  const hidden=ttHudIdle>7;
+  document.getElementById('objective').classList.toggle('autoHidden',hidden);
+  document.getElementById('systemPanel').classList.toggle('autoHidden',hidden);
+}
+function ttWakeHud(){
+  ttHudIdle=0;ttLastInputTime=performance.now();
+  document.getElementById('objective').classList.remove('autoHidden');
+  document.getElementById('systemPanel').classList.remove('autoHidden');
+}
+window.addEventListener('pointerdown',ttWakeHud,{passive:true});
+window.addEventListener('keydown',ttWakeHud);
+
+// Extend default player and old-save normalization.
+const ttOldDefaultPlayer=defaultPlayer;
+defaultPlayer=function(){
+  const p=ttOldDefaultPlayer();
+  p.skills={};p.provisions=30;p.ammoStock={round:28,chain:12,grape:12};
+  p.reloadPort=0;p.reloadStarboard=0;p.marketPressure={};p.tutorialStep=0;p.tutorialComplete=false;
+  p.campaignStage=0;p.talkedNPCs=[];p.bossSpawned=false;p.bossDefeated=false;
+  p.legendaryShoalSpawned=false;p.legendaryCatch=false;p.mapOpenedOnce=false;
+  p.mapZoom=1;p.mapFilters={ports:true,enemies:true,discoveries:true};p.mapMarkerMode=false;
+  p.upkeepDebt=0;p.lastDockCharge=0;p.totalVoyageTime=0;p.namedBounties=[];
+  return p;
+};
+const ttOldNormalizePlayer=normalizePlayer;
+normalizePlayer=function(raw){
+  const p=ttOldNormalizePlayer(raw);
+  p.skills=Object.assign({},raw?.skills||{});
+  p.provisions=Number.isFinite(raw?.provisions)?raw.provisions:30;
+  p.ammoStock=Object.assign({round:28,chain:12,grape:12},raw?.ammoStock||{});
+  p.reloadPort=Number(raw?.reloadPort)||0;p.reloadStarboard=Number(raw?.reloadStarboard)||0;
+  p.marketPressure=raw?.marketPressure||{};p.tutorialStep=Number(raw?.tutorialStep)||0;
+  p.tutorialComplete=!!raw?.tutorialComplete;p.campaignStage=Number(raw?.campaignStage)||0;
+  p.talkedNPCs=Array.isArray(raw?.talkedNPCs)?raw.talkedNPCs:[];
+  p.bossSpawned=!!raw?.bossSpawned;p.bossDefeated=!!raw?.bossDefeated;
+  p.legendaryShoalSpawned=!!raw?.legendaryShoalSpawned;p.legendaryCatch=!!raw?.legendaryCatch;
+  p.mapOpenedOnce=!!raw?.mapOpenedOnce;
+  p.mapZoom=clamp(Number(raw?.mapZoom)||1,.55,2.4);
+  p.mapFilters=Object.assign({ports:true,enemies:true,discoveries:true},raw?.mapFilters||{});
+  p.mapMarkerMode=!!raw?.mapMarkerMode;p.upkeepDebt=Number(raw?.upkeepDebt)||0;
+  p.lastDockCharge=Number(raw?.lastDockCharge)||0;p.totalVoyageTime=Number(raw?.totalVoyageTime)||0;
+  p.namedBounties=Array.isArray(raw?.namedBounties)?raw.namedBounties:[];
+  return p;
+};
+
+// UI settings extension.
+const ttOldLoadUISettings=loadUISettings;
+loadUISettings=function(){
+  ttOldLoadUISettings();
+  try{
+    const extra=JSON.parse(localStorage.getItem('tideAndTimberExtraUI_v1')||'{}');
+    uiSettings.hudMode=extra.hudMode||uiSettings.hudMode||'full';
+    uiSettings.graphics=extra.graphics||uiSettings.graphics||'high';
+  }catch(e){uiSettings.hudMode='full';uiSettings.graphics='high'}
+  ttApplyExtraUI();
+};
+function ttApplyExtraUI(){
+  const shell=document.getElementById('gameShell');
+  shell.classList.toggle('hud-compact',uiSettings.hudMode==='compact');
+  shell.classList.toggle('hud-auto',uiSettings.hudMode==='auto');
+  const h=document.getElementById('hudModeSelect'),g=document.getElementById('graphicsSelect');
+  if(h)h.value=uiSettings.hudMode||'full';if(g)g.value=uiSettings.graphics||'high';
+}
+function ttSaveExtraUI(){
+  localStorage.setItem('tideAndTimberExtraUI_v1',JSON.stringify({hudMode:uiSettings.hudMode,graphics:uiSettings.graphics}));
+  ttApplyExtraUI();
+}
+
+// Skills affect existing mechanics.
+const ttOldEffectiveShipSpeed=effectiveShipSpeed;
+effectiveShipSpeed=function(){
+  const provisionFactor=player.provisions<=0?.68:1;
+  return ttOldEffectiveShipSpeed()*(1+ttSkillLevel('sail_speed')*.04)*provisionFactor;
+};
+function ttMarketMidPrice(port,key){
+  // One shared underlying harbor price. Local supply/demand pressure moves
+  // this midpoint; it does not separately manipulate buy and sell prices.
+  const pressure=clamp(ttPressure(port,key),-.30,.45);
+  return Math.max(1,rawPortPrice(port,key)*marketWave(port,key)*(1+pressure));
+}
+function ttTradingAdvantages(port){
+  const merchant=player.crew.merchant?.035:0;
+  const reputation=Math.min(.045,reputationBonus(port)*.32);
+  const buySkill=ttSkillLevel('trade_buy')*.018;
+  const sellSkill=ttSkillLevel('trade_sell')*.022;
+  return {merchant,reputation,buySkill,sellSkill};
+}
+buyPrice=function(port,key){
+  const mid=ttMarketMidPrice(port,key);
+  const a=ttTradingAdvantages(port);
+
+  // Base player cost is 14% above the midpoint. Advantages can narrow it,
+  // but the user must always pay at least 4% over the shared market value.
+  const multiplier=Math.max(1.04,1.14-a.merchant-a.reputation-a.buySkill);
+  return Math.max(2,Math.ceil(mid*multiplier));
+};
+sellPrice=function(port,key){
+  const mid=ttMarketMidPrice(port,key);
+  const a=ttTradingAdvantages(port);
+
+  // Base harbor payout is 82% of the midpoint. Advantages can improve it,
+  // but the harbor never pays more than 95% of the shared market value.
+  const multiplier=Math.min(.95,.82+a.merchant+a.reputation+a.sellSkill);
+  const payout=Math.max(1,Math.floor(mid*multiplier));
+
+  // Integer rounding can never collapse or invert the spread.
+  return Math.min(payout,Math.max(1,buyPrice(port,key)-1));
+};
+function ttMarketSpreadIsSafe(port,key){
+  return sellPrice(port,key)<buyPrice(port,key);
+}
+
+const ttOldStartFishingGame=startFishingGame;
+startFishingGame=function(f){
+  ttOldStartFishingGame(f);
+  if(fishingGame)fishingGame.width=clamp(fishingGame.width+ttSkillLevel('fish_zone')*.045,.18,.52);
+};
+
+// Richer mission generation.
+generateMissionOffers=function(portIndex){
+  const others=[0,1,2,3].filter(i=>i!==portIndex),target=others[irnd(0,others.length-1)];
+  const trade=['timber','salt','grain','wool','iron','spices','medicine'],good=trade[irnd(0,trade.length-1)];
+  const fish=['herring','trout','tuna'][irnd(0,2)],typeRoll=irnd(0,8);
+  const base={id:`m_${Date.now()}_${Math.floor(rand()*99999)}`,origin:portIndex,rep:irnd(1,3)};
+  const variants=[
+    {...base,type:'timed_delivery',targetPort:target,good,qty:irnd(3,7),deadline:totalTime+irnd(100,170),reward:irnd(70,125)},
+    {...base,type:'passenger',targetPort:target,passenger:['Lady Elowen','Brother Ames','Master Tern'][irnd(0,2)],reward:irnd(45,85)},
+    {...base,type:'smuggle',targetPort:target,good:'spices',qty:irnd(2,5),reward:irnd(95,150),illegal:true},
+    {...base,type:'bounty',targetPort:target,bountyName:TT_MISSION_NAMES[irnd(0,TT_MISSION_NAMES.length-1)],qty:1,progress:0,reward:irnd(110,180)},
+    {...base,type:'rare_fish',good:fish==='herring'?'tuna':fish,qty:irnd(2,5),reward:irnd(70,120)},
+    {...base,type:'rescue',rescueX:irnd(40,105),rescueY:irnd(25,78),qty:1,progress:0,reward:irnd(80,140)},
+    {...base,type:'multistop',stops:[target,others[(others.indexOf(target)+1)%others.length]],stopIndex:0,reward:irnd(100,155)},
+    {...base,type:'treasure_clue',discovery:DISCOVERIES[irnd(0,DISCOVERIES.length-1)].id,qty:1,progress:0,reward:irnd(85,145)},
+    {...base,type:'escort',targetPort:target,escortName:['The Dawn Gull','Saint Maren','The Copper Ketch'][irnd(0,2)],qty:1,progress:0,reward:irnd(105,165)}
+  ];
+  return [variants[typeRoll],variants[(typeRoll+2)%variants.length],variants[(typeRoll+5)%variants.length]];
+};
+missionText=function(m){
+  if(!m)return 'No active mission.';
+  if(m.type==='delivery')return `Deliver ${m.qty} ${GOODS[m.good].name} to ${PORTS[m.targetPort].name}.`;
+  if(m.type==='timed_delivery')return `Rush ${m.qty} ${GOODS[m.good].name} to ${PORTS[m.targetPort].name}${ttMissionDeadlineText(m)}.`;
+  if(m.type==='passenger')return `Carry ${m.passenger} safely to ${PORTS[m.targetPort].name}.`;
+  if(m.type==='escort')return `Escort ${m.escortName} to ${PORTS[m.targetPort].name}. Stay close.`;
+  if(m.type==='smuggle')return `Quietly deliver ${m.qty} crates of spices to ${PORTS[m.targetPort].name}.`;
+  if(m.type==='bounty')return `Hunt the named captain ${m.bountyName}.`;
+  if(m.type==='rare_fish')return `Catch ${m.qty} ${GOODS[m.good].name} for a royal feast.`;
+  if(m.type==='rescue')return `Rescue survivors near ${Math.round(m.rescueX)}, ${Math.round(m.rescueY)}.`;
+  if(m.type==='multistop')return `Carry dispatches: ${m.stops.map((p,i)=>`${i<m.stopIndex?'✓ ':''}${PORTS[p].name}`).join(' → ')}.`;
+  if(m.type==='treasure_clue')return `Follow the clue to ${DISCOVERIES.find(d=>d.id===m.discovery)?.name||'a lost landmark'}.`;
+  if(m.type==='hunt')return `Sink ${m.qty} hostile ship${m.qty>1?'s':''}.`;
+  if(m.type==='treasure')return `Open ${m.qty} treasure chest${m.qty>1?'s':''}.`;
+  if(m.type==='explore')return `Discover ${DISCOVERIES.find(d=>d.id===m.discovery)?.name||'the landmark'}.`;
+  return `Catch ${m.qty} ${GOODS[m.good].name}.`;
+};
+missionProgress=function(m){
+  if(!m)return '';
+  if(['delivery','timed_delivery','smuggle','rare_fish','fish'].includes(m.type))return `${Math.min(m.qty,player.cargo[m.good]||0)}/${m.qty}`;
+  if(m.type==='passenger')return `Destination: ${PORTS[m.targetPort].name}`;
+  if(m.type==='escort')return `${m.progress?'Arrived':'Escort underway'}`;
+  if(m.type==='multistop')return `${m.stopIndex}/${m.stops.length} stops`;
+  return `${Math.min(m.qty||1,m.progress||0)}/${m.qty||1}`;
+};
+const ttOldAcceptMission=acceptMission;
+acceptMission=function(portIndex,offerIndex){
+  ttOldAcceptMission(portIndex,offerIndex);
+  const m=player.activeMission;if(!m)return;
+  if(m.type==='bounty'){
+    const p=randomWater((x,y,t)=>t===0&&Math.hypot(x-player.x,y-player.y)>10);
+    const boss={x:p.x,y:p.y,vx:0,vy:0,dir:0,level:3,type:'pirate',name:m.bountyName,id:`bounty_${m.id}`,
+      hp:42,maxHp:42,crew:18,maxCrew:18,cooldown:1,think:1,aggro:false,bob:0,slowTimer:0,surrender:false,bountyMission:m.id};
+    enemies.push(boss);m.targetEnemyId=boss.id;
+  }
+  if(m.type==='smuggle'){player.cargo.spices=Math.min(SHIPS[player.ship].cargo-cargoCount(),m.qty)}
+  if(m.type==='escort'){
+    const escort={x:player.x-1,y:player.y+.7,dir:0,speed:.62,kind:'escort',bob:0,think:0,
+      missionId:m.id,name:m.escortName,targetPort:m.targetPort,hp:18,maxHp:18};
+    ttNeutralBoats.push(escort);m.escortId=m.id;
+  }
+  renderMarket();updateHUD();saveGame(true);
+};
+deliveryMissionCanComplete=function(m=player.activeMission){
+  if(!m)return false;
+  if(['delivery','timed_delivery','smuggle'].includes(m.type))
+    return player.lastPort===m.targetPort&&(player.cargo[m.good]||0)>=m.qty&&(m.deadline?totalTime<=m.deadline:true);
+  return false;
+};
+
+const ttOldCompleteMission=completeMission;
+completeMission=function(confirmDelivery=false){
+  const m=player.activeMission;if(!m)return false;
+  if(['timed_delivery','smuggle'].includes(m.type)){
+    if(!deliveryMissionCanComplete(m)||!confirmDelivery)return false;
+    player.cargo[m.good]-=m.qty;grantMissionRewards(m);return true;
+  }
+  if(m.type==='rare_fish'){
+    if((player.cargo[m.good]||0)<m.qty)return false;
+    player.cargo[m.good]-=m.qty;grantMissionRewards(m);return true;
+  }
+  return ttOldCompleteMission(confirmDelivery);
+};
+const ttOldUpdateMissionProgress=updateMissionProgress;
+updateMissionProgress=function(kind,id=null){
+  const m=player.activeMission;
+  if(m?.type==='treasure_clue'&&kind==='explore'&&m.discovery===id){
+    m.progress=1;completeMission();return;
+  }
+  if(m?.type==='rare_fish'&&kind==='fish'){completeMission();return}
+  ttOldUpdateMissionProgress(kind,id);
+};
+
+// Wrap reward grant to use skill-adjusted values and campaign.
+const ttOldGrantMissionRewards=grantMissionRewards;
+grantMissionRewards=function(m){
+  m.reward=ttMissionReward(m.reward);
+  ttOldGrantMissionRewards(m);
+  ttCheckCampaign();
+};
+
+// Market economy and NPC/story sections.
+const ttOldRenderMarket=renderMarket;
+renderMarket=function(){
+  ttOldRenderMarket();
+  if(!marketPort)return;
+  const p=marketPort,body=document.getElementById('marketBody');
+  const fee=ttHarborFee(),wages=ttCrewCount()*2;
+  const npcs=TT_NPCS.filter(n=>n.port===p.index).map(n=>`
+    <div class="listCard campaignCard"><span class="storyPortrait">${n.icon}</span><b>${n.name}</b> — ${n.role}<p>${n.text}</p>
+    <button class="smallBtn" data-talk-npc="${n.id}">Talk</button></div>`).join('');
+  body.insertAdjacentHTML('afterbegin',`<div class="economyStrip">
+    <div class="marketStat"><span>Provisions</span><b>${Math.floor(player.provisions)}</b></div>
+    <div class="marketStat"><span>Crew Wages</span><b>${wages}g</b></div>
+    <div class="marketStat"><span>Harbor Fee</span><b>${fee}g</b></div>
+    <div class="marketStat"><span>Skill Points</span><b>${player.skillPoints}</b></div>
+  </div>`);
+  body.insertAdjacentHTML('beforeend',`
+    <details class="marketSection" data-market-section="supplies">
+      <summary>Supplies & Ammunition</summary><div class="sectionContent">
+        <p>Without provisions, sailing speed is reduced. Cannon ammunition is consumed when fired.</p>
+        <div class="ammoGrid">
+          ${Object.keys(AMMO_TYPES).map(k=>`<div class="ammoCard"><b>${AMMO_TYPES[k].name}</b><br>${player.ammoStock[k]} shots<br><button class="smallBtn" data-buy-ammo="${k}">Buy 6 — ${8+Object.keys(AMMO_TYPES).indexOf(k)*4}g</button></div>`).join('')}
+        </div>
+        <button class="smallBtn" data-buy-provisions="1">Buy 10 provisions — 12g</button>
+      </div>
+    </details>
+    <details class="marketSection" data-market-section="people">
+      <summary>People & Campaign</summary><div class="sectionContent">
+        ${npcs||'<p>No notable visitors are present.</p>'}
+        <div class="listCard"><b>${TT_STORY[Math.min(player.campaignStage,TT_STORY.length-1)].title}</b><p>${TT_STORY[Math.min(player.campaignStage,TT_STORY.length-1)].text}</p></div>
+      </div>
+    </details>`);
+};
+const ttOldOpenMarket=openMarket;
+openMarket=function(port){
+  const firstCharge=player.lastDockChargePort!==port.index||totalTime-(player.lastDockCharge||0)>8;
+  ttOldOpenMarket(port);
+  if(firstCharge){
+    const fee=ttHarborFee()+ttCrewCount()*2;
+    const paid=Math.min(player.gold,fee);player.gold-=paid;player.upkeepDebt+=Math.max(0,fee-paid);
+    player.lastDockCharge=totalTime;player.lastDockChargePort=port.index;
+    if(fee>0)toast(`Harbor fees and wages: ${paid}g${fee>paid?' — debt recorded':''}.`,3);
+    sound('coin');
+  }
+  // Passenger / multi-stop completion.
+  const m=player.activeMission;
+  if(m?.type==='passenger'&&port.index===m.targetPort){m.progress=1;completeMission()}
+  if(m?.type==='multistop'&&port.index===m.stops[m.stopIndex]){
+    m.stopIndex++;toast(`Dispatch delivered at ${port.name}.`,3);
+    if(m.stopIndex>=m.stops.length){m.progress=1;completeMission()}else renderMarket();
+  }
+  if(m?.type==='smuggle'&&port.index===m.targetPort&&rand()<.23&&!player.crew.merchant){
+    const fine=Math.min(player.gold,Math.round(m.reward*.35));player.gold-=fine;toast(`Customs inspection! You paid a ${fine}g fine.`,4);
+  }
+  sound('harbor');
+};
+
+// Buying/selling changes the shared local midpoint only after the completed
+// transaction. Buying increases demand; selling increases supply.
+const ttOldBuyGood=buyGood;
+buyGood=function(key){
+  const portIndex=marketPort?.index;
+  const before=player.cargo[key]||0;
+  ttOldBuyGood(key);
+  if(portIndex!==undefined&&(player.cargo[key]||0)>before){
+    ttAddMarketPressure(portIndex,key,.022);
+    renderMarket();updateHUD();saveGame(true);
+  }
+};
+const ttOldSellGood=sellGood;
+sellGood=function(key){
+  const portIndex=marketPort?.index;
+  const before=player.cargo[key]||0;
+  ttOldSellGood(key);
+  if(portIndex!==undefined&&(player.cargo[key]||0)<before){
+    ttAddMarketPressure(portIndex,key,-.016);
+    renderMarket();updateHUD();saveGame(true);
+  }
+};
+const ttOldSellAll=sellAll;
+sellAll=function(){
+  if(!marketPort){ttOldSellAll();return}
+  const portIndex=marketPort.index;
+  const sold={};
+  GOOD_KEYS.forEach(k=>sold[k]=player.cargo[k]||0);
+
+  // Sale value is calculated using the prices shown before supply changes.
+  ttOldSellAll();
+
+  // Only after payment do the sold quantities push the midpoint downward.
+  GOOD_KEYS.forEach(k=>{
+    if(sold[k]>0)ttAddMarketPressure(portIndex,k,-Math.min(.18,sold[k]*.012));
+  });
+  renderMarket();updateHUD();saveGame(true);
+};
+
+// Combat: manual target, port/starboard reload, ammunition, range/arc UI.
+fireCannons=function(){
+  if(paused)return;
+  const s=SHIPS[player.ship];if(s.cannons<=0){toast('This vessel has no cannons.');return}
+  let e=ttNamedTarget();
+  if(!e||dist(player,e)>s.range)e=nearestEnemy(s.range);
+  if(!e){toast('No selected hostile is in cannon range.');return}
+  ttSelectEnemy(e);
+  const dx=e.x-player.x,dy=e.y-player.y,d=Math.hypot(dx,dy)||1;
+  const forward=(player.dirX*dx+player.dirY*dy)/d;
+  if(Math.abs(forward)>.78){toast('Turn broadside: the target is too near the bow or stern.');return}
+  const side=ttSideForTarget(e);
+  if(ttReloadForSide(side)>0){toast(`${side[0].toUpperCase()+side.slice(1)} guns are reloading.`);return}
+  if((player.ammoStock[player.ammo]||0)<=0){toast(`No ${AMMO_TYPES[player.ammo].name.toLowerCase()} ammunition.`);return}
+  player.ammoStock[player.ammo]--;
+  const reload=Math.max(.42,1.35-s.cannons*.09)*(player.crew.gunner?.78:1)*(1-ttSkillLevel('reload')*.09);
+  ttSetReload(side,reload);player.fireCooldown=Math.min(player.reloadPort,player.reloadStarboard);
+  shots.push({x:player.x,y:player.y,tx:e.x,ty:e.y,life:.25,max:.25,hostile:false});sound(player.ammo==='chain'?'hit':'shot');shakeScreen();
+  setTimeout(()=>{
+    if(!e||e.hp<=0)return;
+    let damage=irnd(1+s.cannons,3+s.cannons*2)*(1+ttSkillLevel('cannon_damage')*.12);
+    if(player.ammo==='chain'){damage=Math.max(1,damage*.58);e.slowTimer=9}
+    if(player.ammo==='grape'){damage=Math.max(1,damage*.3);e.crew=Math.max(0,e.crew-irnd(2,4+s.cannons))}
+    damage=Math.round(damage);e.hp-=damage;floatText(e.x,e.y-1,`-${damage}`,'#ff8a80');sound('hit');
+    for(let i=0;i<(uiSettings.graphics==='low'?5:12);i++)particles.push({x:e.x+rnd(-.4,.4),y:e.y+rnd(-.4,.4),vx:rnd(-.7,.7),vy:rnd(-.7,.7),life:rnd(.4,.9),kind:i%3?'smoke':'wood'});
+    if(e.hp>0&&e.hp<e.maxHp*.24&&rand()<.45){e.surrender=true;toast(`${e.name||e.type+' ship'} has struck its colors!`,4)}
+    if(e.hp<=0)sinkEnemy(e);
+    updateHUD();
+  },170);
+};
+const ttOldSinkEnemy=sinkEnemy;
+sinkEnemy=function(e){
+  const beforeGold=player.gold;
+  ttOldSinkEnemy(e);
+  const bonus=Math.round((player.gold-beforeGold)*ttSkillLevel('salvage')*.12);
+  if(bonus){player.gold+=bonus;floatText(e.x,e.y-1.5,`+${bonus} prize gold`,'#ffe17a')}
+  if(e.bountyMission&&player.activeMission?.id===e.bountyMission){player.activeMission.progress=1;completeMission()}
+  if(e.type==='boss'){player.bossDefeated=true;player.bossSpawned=false;player.skillPoints+=5;toast('The Ghost Admiral is defeated! +5 skill points.',6);ttCheckCampaign()}
+  ttSelectedEnemyId=null;updateHUD();
+};
+
+// Expanded mission interaction.
+const ttOldSmartAction=smartAction;
+smartAction=function(){
+  const m=player.activeMission;
+  if(m?.type==='rescue'&&Math.hypot(player.x-m.rescueX,player.y-m.rescueY)<2.5){
+    m.progress=1;toast('Survivors hauled aboard! Return to any harbor.',4);completeMission();return;
+  }
+  ttOldSmartAction();
+};
+
+// Display selected target and richer HUD.
+const ttOldUpdateHUD=updateHUD;
+updateHUD=function(){
+  ttOldUpdateHUD();
+  const weatherNow=currentWeather();
+  const p=document.getElementById('systemPanel');
+  const pr=Math.max(0,player.reloadPort),sr=Math.max(0,player.reloadStarboard);
+  const portPct=pr<=0?100:Math.max(0,100-pr/1.5*100),starPct=sr<=0?100:Math.max(0,100-sr/1.5*100);
+  p.innerHTML=`<b>${weatherNow.name}</b> · ${AMMO_TYPES[player.ammo].name} ${player.ammoStock[player.ammo]||0} · Food ${Math.floor(player.provisions)}<br>`+
+    `P <span class="progressBar"><i style="width:${portPct}%"></i></span> `+
+    `S <span class="progressBar"><i style="width:${starPct}%"></i></span>`;
+  ttRenderTargetPanel();
+};
+
+// Update economy, hazards, events, tutorials and separate reloads.
+const ttOldUpdate=update;
+update=function(dt){
+  const wasPaused=paused;
+  ttOldUpdate(dt);
+  if(wasPaused||paused)return;
+  player.reloadPort=Math.max(0,player.reloadPort-dt);
+  player.reloadStarboard=Math.max(0,player.reloadStarboard-dt);
+  player.fireCooldown=Math.min(player.reloadPort,player.reloadStarboard);
+  player.totalVoyageTime+=dt;ttUpkeepTimer+=dt;ttHazardTimer-=dt;ttCreakTimer-=dt;
+  if(player.hull<SHIPS[player.ship].hull*.3&&ttCreakTimer<=0){
+    ttCreakTimer=7;sound('hit');
+  }
+  if(ttUpkeepTimer>=18){
+    ttUpkeepTimer=0;player.provisions=Math.max(0,player.provisions-(1+ttCrewCount()*.25));
+    // Markets naturally drift toward equilibrium.
+    Object.values(player.marketPressure).forEach(row=>Object.keys(row).forEach(k=>row[k]*=.82));
+  }
+  const hazard=TT_HAZARDS.find(h=>Math.hypot(player.x-h.x,player.y-h.y)<h.r);
+  if(hazard&&ttHazardTimer<=0&&Math.hypot(player.vx,player.vy)>.7){
+    ttHazardTimer=5;
+    const dmg=Math.max(1,Math.round((2+player.ship)*(1-ttSkillLevel('storm_guard')*.2)));
+    player.hull-=dmg;toast(`${hazard.name}: reef damage -${dmg} hull.`,3);shakeScreen();
+    if(player.hull<=0)playerSunk();
+  }
+  const region=ttCurrentRegion();
+  if(region.id!==ttRegionId){ttRegionId=region.id;ttShowRegion(region.name)}
+  if(ttRegionTimer>0){ttRegionTimer-=dt;if(ttRegionTimer<=0)document.getElementById('regionBanner').classList.remove('show')}
+  // Neutral traffic.
+  for(const b of ttNeutralBoats){
+    b.think-=dt;b.bob+=dt*2;
+    if(b.kind==='escort'&&player.activeMission?.id===b.missionId){
+      const d=Math.hypot(player.x-b.x,player.y-b.y);
+      if(d>15){
+        toast(`${b.name} was lost from your escort. Mission failed.`,4);
+        player.activeMission=null;b.remove=true;updateHUD();
+        continue;
+      }
+      if(d>1.8)b.dir=Math.atan2(player.y-b.y,player.x-b.x);
+      else if(b.think<=0){b.think=rnd(1,2);b.dir+=rnd(-.3,.3)}
+      const target=PORTS[b.targetPort];
+      if(Math.hypot(b.x-target.x,b.y-target.y)<3&&Math.hypot(player.x-target.x,player.y-target.y)<4){
+        player.activeMission.progress=1;b.remove=true;completeMission();
+      }
+    }else if(b.think<=0){b.think=rnd(2,5);b.dir+=rnd(-.7,.7)}
+    const nx=b.x+Math.cos(b.dir)*b.speed*dt,ny=b.y+Math.sin(b.dir)*b.speed*dt;
+    if(tileAt(nx,ny)!==2){b.x=nx;b.y=ny}else b.dir+=Math.PI*.7;
+  }
+  ttNeutralBoats=ttNeutralBoats.filter(b=>!b.remove);
+  // Timed missions expire.
+  if(player.activeMission?.deadline&&totalTime>player.activeMission.deadline){
+    toast('The timed contract expired.',4);player.activeMission=null;updateHUD();saveGame(true);
+  }
+  ttSpawnLegendaryShoal();ttSpawnBoss();ttCheckCampaign();ttUpdateTutorial();ttUpdateHUDIdle(dt);
+  // Fish regeneration skill.
+  if(ttSkillLevel('shoal_regen')>0)fishSchools.forEach(f=>{if(f.stock<f.maxStock)f.regen=Math.max(0,f.regen-dt*ttSkillLevel('shoal_regen')*.18)});
+};
+
+// Acceleration/turning distinction.
+const ttOldCanMoveTo=canMoveTo;
+// Directly modify acceleration multiplier in existing update source is not possible
+// here, so Helmsmanship applies a small live velocity response.
+const ttOldUpdateVirtualStick=updateVirtualStickFromPointer;
+updateVirtualStickFromPointer=function(e){ttOldUpdateVirtualStick(e);const boost=1+ttSkillLevel('sail_turn')*.08;virtualStick.ax*=boost;virtualStick.ay*=boost};
+
+// Rendering: targeting, broadsides, regions, hazards, neutral traffic.
+const ttOldRender=render;
+render=function(){
+  ttOldRender();
+  const c=camera(),s=SHIPS[player.ship],px=sx(player.x,c),py=sy(player.y,c);
+  if(s.cannons>0&&uiSettings.graphics!=='low'){
+    ctx.save();ctx.globalAlpha=.26;ctx.strokeStyle='#ffd56a';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(px,py,s.range*TILE,-Math.PI*.72,-Math.PI*.28);ctx.stroke();
+    ctx.beginPath();ctx.arc(px,py,s.range*TILE,Math.PI*.28,Math.PI*.72);ctx.stroke();ctx.restore();
+  }
+  const target=ttNamedTarget();
+  if(target){
+    const x=sx(target.x,c),y=sy(target.y,c);
+    ctx.strokeStyle='#ff665e';ctx.lineWidth=3;
+    ctx.strokeRect(x-16,y-16,32,32);
+    ctx.beginPath();ctx.moveTo(x-21,y);ctx.lineTo(x-12,y);ctx.moveTo(x+12,y);ctx.lineTo(x+21,y);ctx.stroke();
+  }
+  for(const h of TT_HAZARDS){
+    const x=sx(h.x,c),y=sy(h.y,c);
+    if(x<-40||y<-40||x>W+40||y>H+40)continue;
+    ctx.fillStyle=h.type==='reef'?'#9bc9b1':'#74644f';
+    for(let i=0;i<6;i++)ctx.fillRect(x+Math.sin(i*2.1)*h.r*TILE*.45,y+Math.cos(i*1.7)*h.r*TILE*.35,4,3);
+  }
+  for(const b of ttNeutralBoats){
+    const x=sx(b.x,c),y=sy(b.y,c);
+    if(x<-30||y<-30||x>W+30||y>H+30)continue;
+    drawPixelShip(x,y,b.kind==='merchant'?1:0,false,Math.cos(b.dir),Math.sin(b.dir),b.bob);
+    if(uiSettings.graphics==='high'){ctx.fillStyle=b.kind==='escort'?'#ffe17a':'#d7e6d0';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText(b.name||b.kind,x,y-17)}
+  }
+  // Rescue marker.
+  const m=player.activeMission;
+  if(m?.type==='rescue'){
+    const x=sx(m.rescueX,c),y=sy(m.rescueY,c);
+    ctx.fillStyle='#fff';ctx.fillRect(x-4,y-4,8,8);ctx.strokeStyle='#e64c42';ctx.strokeRect(x-7,y-7,14,14);
+  }
+};
+
+// Canvas capture: tap an enemy to select instead of sailing.
+canvas.addEventListener('pointerdown',e=>{
+  if(paused||mapOpen)return;
+  const rect=canvas.getBoundingClientRect(),px=(e.clientX-rect.left)*canvas.width/rect.width,py=(e.clientY-rect.top)*canvas.height/rect.height,c=camera();
+  let best=null,bd=28;
+  for(const enemy of enemies){
+    if(enemy.hp<=0)continue;
+    const d=Math.hypot(px-sx(enemy.x,c),py-sy(enemy.y,c));
+    if(d<bd){best=enemy;bd=d}
+  }
+  if(best){ttCombatTapPointer=e.pointerId;ttSelectEnemy(best);e.preventDefault();e.stopImmediatePropagation()}
+},true);
+canvas.addEventListener('pointerup',e=>{if(e.pointerId===ttCombatTapPointer){ttCombatTapPointer=null;e.preventDefault();e.stopImmediatePropagation()}},true);
+
+// Journal expansion.
+const ttOldRenderJournal=renderJournal;
+renderJournal=function(){
+  ttOldRenderJournal();ttRenderSkills();ttRenderStory();
+};
+document.getElementById('journalOverlay').addEventListener('click',e=>{
+  const b=e.target.closest('[data-buy-skill]');if(b)ttBuySkill(b.dataset.buySkill);
+});
+
+// Market delegated extras.
+document.getElementById('marketBody').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.buyAmmo){
+    const k=b.dataset.buyAmmo,cost=8+Object.keys(AMMO_TYPES).indexOf(k)*4;
+    if(player.gold<cost){toast('Not enough gold for ammunition.');return}
+    player.gold-=cost;player.ammoStock[k]+=6;toast(`Bought 6 ${AMMO_TYPES[k].name.toLowerCase()} shots.`);renderMarket();updateHUD();
+  }
+  if(b.dataset.buyProvisions){
+    if(player.gold<12){toast('Provisions cost 12 gold.');return}
+    player.gold-=12;player.provisions+=10;toast('Provisions loaded.');renderMarket();updateHUD();
+  }
+  if(b.dataset.talkNpc)ttCampaignTalk(b.dataset.talkNpc);
+});
+
+// Map upgrades: zoom, filters, mission centering, marker mode, wheel and pinch.
+function ttMapTarget(){
+  const m=player.activeMission;if(!m)return player;
+  if(['delivery','timed_delivery','passenger','smuggle','escort'].includes(m.type))return PORTS[m.targetPort];
+  if(m.type==='multistop')return PORTS[m.stops[m.stopIndex]]||player;
+  if(m.type==='rescue')return {x:m.rescueX,y:m.rescueY};
+  if(m.type==='treasure_clue'||m.type==='explore')return DISCOVERIES.find(d=>d.id===m.discovery)||player;
+  if(m.type==='bounty')return enemies.find(e=>e.id===m.targetEnemyId)||player;
+  return player;
+}
+function ttSetMapZoom(z,center=null){
+  const oldW=mapView.viewW,oldH=mapView.viewH;
+  player.mapZoom=clamp(z,.55,2.4);
+  const baseW=IS_MOBILE?46:WORLD_W,baseH=IS_MOBILE?Math.round(46*(mapCanvas.height/mapCanvas.width)):WORLD_H;
+  mapView.viewW=clamp(baseW/player.mapZoom,16,WORLD_W);
+  mapView.viewH=clamp(baseH/player.mapZoom,20,WORLD_H);
+  const cx=center?.x??mapView.minX+oldW/2,cy=center?.y??mapView.minY+oldH/2;
+  mapView.minX=clamp(cx-mapView.viewW/2,0,Math.max(0,WORLD_W-mapView.viewW));
+  mapView.minY=clamp(cy-mapView.viewH/2,0,Math.max(0,WORLD_H-mapView.viewH));
+  renderMap();saveGame(true);
+}
+const ttOldGetMapViewport=getMapViewport;
+getMapViewport=function(){
+  const base=ttOldGetMapViewport();
+  return {viewW:clamp(base.viewW/player.mapZoom,16,WORLD_W),viewH:clamp(base.viewH/player.mapZoom,20,WORLD_H)};
+};
+const ttOldOpenMap=openMap;
+openMap=function(){
+  player.mapOpenedOnce=true;ttOldOpenMap();ttSetMapZoom(player.mapZoom);
+  document.querySelectorAll('.mapFilter').forEach(b=>b.classList.toggle('active',!!player.mapFilters[b.dataset.mapFilter]));
+  saveGame(true);
+};
+document.getElementById('mapZoomInBtn').onclick=()=>ttSetMapZoom(player.mapZoom*1.22);
+document.getElementById('mapZoomOutBtn').onclick=()=>ttSetMapZoom(player.mapZoom/1.22);
+document.getElementById('mapMissionBtn').onclick=()=>{const t=ttMapTarget();mapView.minX=clamp(t.x-mapView.viewW/2,0,WORLD_W-mapView.viewW);mapView.minY=clamp(t.y-mapView.viewH/2,0,WORLD_H-mapView.viewH);renderMap()};
+document.getElementById('mapMarkerModeBtn').onclick=()=>{
+  ttMapMarkerMode=!ttMapMarkerMode;document.getElementById('mapMarkerModeBtn').textContent=ttMapMarkerMode?'Tap: Marker':'Tap: Pan';
+  document.getElementById('mapMarkerModeBtn').classList.toggle('active',ttMapMarkerMode);
+};
+document.querySelectorAll('.mapFilter').forEach(b=>b.onclick=()=>{
+  const k=b.dataset.mapFilter;player.mapFilters[k]=!player.mapFilters[k];b.classList.toggle('active',player.mapFilters[k]);renderMap();saveGame(true);
+});
+mapCanvas.addEventListener('wheel',e=>{if(!mapOpen)return;e.preventDefault();ttSetMapZoom(player.mapZoom*(e.deltaY<0?1.15:.87))},{passive:false});
+mapCanvas.addEventListener('pointerdown',e=>{
+  if(!mapOpen)return;ttMapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ttMapPointers.size===2){const a=[...ttMapPointers.values()];ttMapPinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),z:player.mapZoom}}
+},true);
+mapCanvas.addEventListener('pointermove',e=>{
+  if(!ttMapPointers.has(e.pointerId))return;ttMapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ttMapPointers.size===2&&ttMapPinch){const a=[...ttMapPointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);ttSetMapZoom(ttMapPinch.z*d/ttMapPinch.d);e.stopImmediatePropagation()}
+},true);
+mapCanvas.addEventListener('pointerup',e=>{
+  const now=performance.now(),rect=mapCanvas.getBoundingClientRect();
+  if(ttMapMarkerMode&&ttMapPointers.size===1){
+    const wx=mapView.minX+(e.clientX-rect.left)/rect.width*mapView.viewW,wy=mapView.minY+(e.clientY-rect.top)/rect.height*mapView.viewH;
+    player.mapMarkers.push({x:wx,y:wy,label:`Marker ${player.mapMarkers.length+1}`});renderMap();saveGame(true);
+  }else if(now-ttLastMapTap<330){centerMapOnPlayer();renderMap()}
+  ttLastMapTap=now;ttMapPointers.delete(e.pointerId);if(ttMapPointers.size<2)ttMapPinch=null;
+},true);
+mapCanvas.addEventListener('pointercancel',e=>{ttMapPointers.delete(e.pointerId);if(ttMapPointers.size<2)ttMapPinch=null},true);
+
+// Wrap map rendering for route lines/filter masking/region names.
+const ttOldRenderMap=renderMap;
+renderMap=function(){
+  const savedEnemies=enemies;
+  const savedPortsFound=player.portsFound;
+  const savedDiscoveries=player.discoveries;
+  if(!player.mapFilters.enemies)enemies=[];
+  if(!player.mapFilters.ports)player.portsFound=player.portsFound.map(()=>false);
+  if(!player.mapFilters.discoveries)player.discoveries=[];
+  ttOldRenderMap();
+  enemies=savedEnemies;
+  player.portsFound=savedPortsFound;
+  player.discoveries=savedDiscoveries;
+  const minX=mapView.minX,minY=mapView.minY,sxM=mapCanvas.width/mapView.viewW,syM=mapCanvas.height/mapView.viewH;
+  // Region labels.
+  mctx.save();mctx.globalAlpha=.55;mctx.fillStyle='#d9e7d1';mctx.font='bold 17px monospace';mctx.textAlign='center';
+  TT_REGIONS.forEach(r=>{const x=((r.x1+r.x2)/2-minX)*sxM,y=((r.y1+r.y2)/2-minY)*syM;if(x>0&&x<mapCanvas.width&&y>0&&y<mapCanvas.height)mctx.fillText(r.name,x,y)});
+  // Mission route.
+  const t=ttMapTarget();
+  if(t&&t!==player){
+    mctx.strokeStyle='#ffe17a';mctx.lineWidth=3;mctx.setLineDash([8,6]);mctx.beginPath();
+    mctx.moveTo((player.x-minX)*sxM,(player.y-minY)*syM);
+    mctx.lineTo((t.x-minX)*sxM,(t.y-minY)*syM);
+    if(player.activeMission?.type==='multistop'){
+      for(let i=player.activeMission.stopIndex+1;i<player.activeMission.stops.length;i++){
+        const stop=PORTS[player.activeMission.stops[i]];
+        mctx.lineTo((stop.x-minX)*sxM,(stop.y-minY)*syM);
+      }
+    }
+    mctx.stroke();mctx.setLineDash([]);
+  }
+  mctx.restore();
+};
+
+// Story, target and mission indicators in journal.
+const ttOldMissionTargetPoint=missionTargetPoint;
+missionTargetPoint=function(){return ttMapTarget()||ttOldMissionTargetPoint()};
+
+// Sound additions.
+const ttOldSound=sound;
+sound=function(type){
+  if(type==='harbor'&&!muted){
+    ttOldSound('upgrade');setTimeout(()=>ttOldSound('coin'),90);return;
+  }
+  ttOldSound(type);
+};
+
+// Environment and visual variety: draw villages/castles and better boss label.
+const ttOldDrawPort=drawPort;
+drawPort=function(p,c){
+  ttOldDrawPort(p,c);
+  const x=sx(p.x,c),y=sy(p.y,c);
+  ctx.fillStyle='#67513b';ctx.fillRect(x-22,y-19,6,8);ctx.fillRect(x+16,y-22,7,11);
+  ctx.fillStyle='#c4a667';ctx.fillRect(x-20,y-22,2,3);ctx.fillRect(x+18,y-25,3,3);
+};
+
+// Save slots/export/import.
+function ttSlotKey(n){return `tideAndTimberSlot_${n}`}
+document.querySelectorAll('[data-save-slot]').forEach(b=>b.onclick=()=>{
+  try{localStorage.setItem(ttSlotKey(b.dataset.saveSlot),localStorage.getItem(SAVE_KEY)||'');toast(`Saved to slot ${b.dataset.saveSlot}.`)}catch(e){toast('Could not save slot.')}
+});
+document.querySelectorAll('[data-load-slot]').forEach(b=>b.onclick=()=>{
+  const raw=localStorage.getItem(ttSlotKey(b.dataset.loadSlot));if(!raw){toast('That slot is empty.');return}
+  if(!confirm(`Load slot ${b.dataset.loadSlot}? Current unsaved progress will be replaced.`))return;
+  localStorage.setItem(SAVE_KEY,raw);location.reload();
+});
+document.getElementById('exportSaveBtn').onclick=()=>{
+  saveGame(true);const raw=localStorage.getItem(SAVE_KEY)||'{}',blob=new Blob([raw],{type:'application/json'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='tide-and-timber-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);
+};
+document.getElementById('importSaveInput').onchange=async e=>{
+  const file=e.target.files?.[0];if(!file)return;
+  try{const text=await file.text();JSON.parse(text);localStorage.setItem(SAVE_KEY,text);location.reload()}catch(err){toast('That save file is invalid.')}
+};
+document.getElementById('hudModeSelect').onchange=e=>{uiSettings.hudMode=e.target.value;ttSaveExtraUI()};
+document.getElementById('graphicsSelect').onchange=e=>{uiSettings.graphics=e.target.value;ttSaveExtraUI()};
+
+// Inventory extension.
+const ttOldRenderInventory=renderInventory;
+renderInventory=function(){
+  ttOldRenderInventory();
+  document.getElementById('inventorySummary').insertAdjacentHTML('beforeend',`
+    <div class="economyStrip">
+      <div class="marketStat"><span>Provisions</span><b>${Math.floor(player.provisions)}</b></div>
+      <div class="marketStat"><span>Round</span><b>${player.ammoStock.round}</b></div>
+      <div class="marketStat"><span>Chain</span><b>${player.ammoStock.chain}</b></div>
+      <div class="marketStat"><span>Grape</span><b>${player.ammoStock.grape}</b></div>
+    </div>`);
+};
+
+// New game/load world traffic.
+const ttOldNewGame=newGame;
+newGame=function(){ttOldNewGame();player=normalizePlayer(player);ttSpawnNeutralBoats();ttRegionId=null};
+const ttOldLoadGame=loadGame;
+loadGame=function(){const ok=ttOldLoadGame();player=normalizePlayer(player);ttSpawnNeutralBoats();return ok};
+
+// Low graphics particle cap.
+const ttOldFloatText=floatText;
+floatText=function(...args){if(uiSettings.graphics==='low'&&floatingText.length>12)return;ttOldFloatText(...args)}
+
+loadUISettings();
+setZoom(1);
+loadGame();
+player=normalizePlayer(player);
+if(!missionOffers.some(x=>x&&x.length))missionOffers=[0,1,2,3].map(generateMissionOffers);
+updateHUD();
+updateTapHint();
+
+function loop(now){
+  const dt=Math.min(.033,(now-lastTime)/1000);
+  lastTime=now;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
